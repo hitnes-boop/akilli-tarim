@@ -3,7 +3,7 @@
 // Çalıştırma (proje kök klasöründen): php testler/toprak_testi.php
 // Testler bir işlem içinde çalışır ve sonunda geri alınır, veritabanı değişmez.
 declare(strict_types=1);
-require_once DIR . '/../php/db.php';
+require_once __DIR__ . '/../php/db.php';
 
 $pdo = db();
 $pdo->beginTransaction();

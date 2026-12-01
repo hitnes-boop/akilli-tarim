@@ -1,21 +1,79 @@
 <?php
-// maliyet: prototip/maliyet.html dosyasından dönüştürüldü (içerik hâlâ örnek veri)
+// Gider girişi ve tahmini gelir/kâr özeti (M3)
 declare(strict_types=1);
-require_once __DIR__ . '/yerlesim.php';
+require_once __DIR__ . '/senaryo.php';
 
 $k = rol_gerekli('Çiftçi');
 $parsel = parsel_sec($k);
+$pid = (int) $parsel['parsel_id'];
+$ekimler = ekim_listesi($pid);
+
+// ?ekim= bu parselin ekimi değilse en yeni ekim seçilir
+$istenen = filter_var($_GET['ekim'] ?? null, FILTER_VALIDATE_INT);
+$secili = $ekimler[0] ?? null;
+foreach ($ekimler as $e) {
+    if ((int) $e['ekim_id'] === $istenen) $secili = $e;
+}
+
+$kalemler = [];
+if ($secili) {
+    $st = db()->prepare(
+        'SELECT k.kalem_id, k.ad, g.tutar FROM KALEM k
+           LEFT JOIN EKIM_GIDER g ON g.kalem_id = k.kalem_id AND g.ekim_id = :e
+          ORDER BY k.kalem_id'
+    );
+    $st->execute([':e' => $secili['ekim_id']]);
+    $kalemler = $st->fetchAll();
+}
+$toplam_da = array_sum(array_map(fn($r) => (float) $r['tutar'], $kalemler));
 ?>
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Akıllı Tarım prototip W7</title><link rel="stylesheet" href="../prototip/assets/stil.css"><link rel="stylesheet" href="tam-ekran.css"></head><body class=""><div class="app"><?php yan_menu($k, 'maliyet', $parsel); ?>
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><title><?= h(UYGULAMA_ADI) ?> · Maliyet</title><link rel="stylesheet" href="../prototip/assets/stil.css"><link rel="stylesheet" href="tam-ekran.css"></head><body><div class="app"><?php yan_menu($k, 'maliyet', $parsel); ?>
 <div class="main"><?php ust_bar($k, $parsel['ad'] . ': Maliyet ve Kâr'); ?>
-<div class="body"><?php parsel_harita($parsel); ?><div class="row" style="grid-template-columns:1fr 1.25fr">
-<div class="card"><h2>Gider kalemleri (TL/dönüm)</h2><div class="f"><div class="g2"><div><label>Tohum</label><div class="in">500</div></div><div><label>Gübre</label><div class="in">500</div></div><div><label>İlaç</label><div class="in">500</div></div><div><label>Sulama</label><div class="in">500</div></div><div><label>İşçilik</label><div class="in">500</div></div><div><label>Makine</label><div class="in">500</div></div></div><div>Toplam: <b>3.000,00 TL/dönüm</b></div><a class="btn" href="maliyet.php?id=<?= (int) $parsel['parsel_id'] ?>" style="text-align:center">Hesapla</a></div>
-<h2 style="margin-top:10px">Tahmin ve gerçekleşen</h2><table><tr><th>Sezon</th><th>Ürün</th><th class="num">Tah. kâr</th><th class="num">Gerç. kâr</th></tr>
-<tr><td>2026</td><td>Buğday</td><td class="num">146.541</td><td class="num">—</td></tr><tr><td>2025</td><td>Arpa</td><td class="num">52.348</td><td class="num"><b>140.600</b></td></tr></table></div>
-<div class="card"><h2>Gelir ve kâr (dönüm başına)</h2><div class="sm">Verim 263 kg/da (TÜİK, Konya 2025) · Fiyat 16,50 TL/kg (TMO 2026)</div>
-<div style="margin:5px 0">Gelir 4.339,50 · Gider 3.000,00 · <b style="font:bold 17px Georgia;color:var(--yesil)">Tahmini kâr 1.339,50 TL/da</b></div>
-<div class="sm">Parsel toplamı (109,4 da): <b>146.541 TL</b></div>
-<div class="note w" style="margin:6px 0">Bu bir tahmindir, garanti değildir.</div>
-<h2>Konya buğday verimi, 10 yıl (kg/da)</h2><div class="ph" data-label="GRAFİK: 10 yıllık verim" style=""><svg viewBox="0 0 330 130" width="100%"><line x1="34" y1="110" x2="326" y2="110" stroke="#8C8C7A"/><text x="30" y="113.0" font-size="9" text-anchor="end" fill="#55645B">200</text><line x1="34" y1="110.0" x2="326" y2="110.0" stroke="#E6DFCF"/><text x="30" y="64.0" font-size="9" text-anchor="end" fill="#55645B">300</text><line x1="34" y1="61.0" x2="326" y2="61.0" stroke="#E6DFCF"/><text x="30" y="15.0" font-size="9" text-anchor="end" fill="#55645B">400</text><line x1="34" y1="12.0" x2="326" y2="12.0" stroke="#E6DFCF"/><rect x="38.0" y="80.1" width="20.6" height="29.9" fill="#2F6B45"/><text x="48.3" y="122" font-size="8.5" text-anchor="middle" fill="#55645B">16</text><rect x="66.6" y="68.8" width="20.6" height="41.2" fill="#2F6B45"/><text x="76.9" y="122" font-size="8.5" text-anchor="middle" fill="#55645B">17</text><rect x="95.2" y="61.0" width="20.6" height="49.0" fill="#2F6B45"/><text x="105.5" y="122" font-size="8.5" text-anchor="middle" fill="#55645B">18</text><rect x="123.8" y="56.6" width="20.6" height="53.4" fill="#2F6B45"/><text x="134.1" y="122" font-size="8.5" text-anchor="middle" fill="#55645B">19</text><rect x="152.4" y="57.6" width="20.6" height="52.4" fill="#2F6B45"/><text x="162.7" y="122" font-size="8.5" text-anchor="middle" fill="#55645B">20</text><rect x="181.0" y="72.8" width="20.6" height="37.2" fill="#2F6B45"/><text x="191.3" y="122" font-size="8.5" text-anchor="middle" fill="#55645B">21</text><rect x="209.6" y="43.8" width="20.6" height="66.2" fill="#2F6B45"/><text x="219.9" y="122" font-size="8.5" text-anchor="middle" fill="#55645B">22</text><rect x="238.2" y="18.9" width="20.6" height="91.1" fill="#2F6B45"/><text x="248.5" y="122" font-size="8.5" text-anchor="middle" fill="#55645B">23</text><rect x="266.8" y="49.7" width="20.6" height="60.3" fill="#2F6B45"/><text x="277.1" y="122" font-size="8.5" text-anchor="middle" fill="#55645B">24</text><rect x="295.4" y="79.1" width="20.6" height="30.9" fill="#E3A93B"/><text x="305.7" y="122" font-size="8.5" text-anchor="middle" fill="#55645B">25</text></svg></div>
-<div class="sm">Senaryolar: iyi %127 · orta %100 · kötü %86</div></div></div></div></div></div>
-<div class="wfnote"><b>W7 · Çumra senaryo parseli: Maliyet ve Kâr</b> &nbsp;|&nbsp; <b>Amaç:</b> gider girişi, kâr hesabı, senaryo ve grafik &nbsp;|&nbsp; <b>Açtığı sayfa:</b> Raporlar</div></body></html>
+<div class="body"><?php parsel_harita($parsel); ?>
+<?php if (!$secili): ?>
+  <div class="card"><p class="sm">Gider girmek için önce bir ekim kaydedin.</p><a class="btn" href="ekim.php?id=<?= $pid ?>">Ekim kaydet</a></div>
+<?php else: ?>
+<div class="row" style="grid-template-columns:1fr 1.2fr">
+  <div class="card"><h2>Gider girişi (TL/dönüm)</h2>
+    <form method="get" action="maliyet.php" class="f">
+      <input type="hidden" name="id" value="<?= $pid ?>">
+      <div><label for="ekim">Ekim</label><select class="in" id="ekim" name="ekim" style="width:100%" onchange="this.form.submit()">
+        <?php foreach ($ekimler as $e): ?><option value="<?= (int) $e['ekim_id'] ?>"<?= $e['ekim_id'] === $secili['ekim_id'] ? ' selected' : '' ?>><?= (int) $e['sezon_yil'] ?> · <?= h($e['urun']) ?></option><?php endforeach; ?>
+      </select></div>
+      <noscript><button class="btn s">Seç</button></noscript>
+    </form>
+    <form method="post" action="gider_kaydet.php" class="f" style="margin-top:8px">
+      <input type="hidden" name="ekim_id" value="<?= (int) $secili['ekim_id'] ?>">
+      <div class="g2">
+      <?php foreach ($kalemler as $r): $kid = (int) $r['kalem_id']; ?>
+        <div><label for="g<?= $kid ?>"><?= h($r['ad']) ?></label><input class="in" id="g<?= $kid ?>" name="gider[<?= $kid ?>]" inputmode="decimal" style="width:100%" value="<?= $r['tutar'] === null ? '' : h(str_replace('.', ',', (string) (float) $r['tutar'])) ?>"></div>
+      <?php endforeach; ?>
+      </div>
+      <button class="btn" type="submit" style="cursor:pointer">Giderleri kaydet</button>
+      <?php if (isset($_GET['hata'])): ?><div class="note e" role="alert">Gider sıfır ya da pozitif bir sayı olmalı. Hiçbir değer kaydedilmedi.</div>
+      <?php elseif (isset($_GET['tamam'])): ?><div class="note ok">Giderler kaydedildi.</div><?php endif; ?>
+    </form>
+  </div>
+  <div class="card"><h2><?= (int) $secili['sezon_yil'] ?> <?= h($secili['urun']) ?>: özet</h2>
+    <table>
+      <tr><td>Dönüm başına gider</td><td class="num"><?= tl($toplam_da) ?></td></tr>
+      <tr><td>Toplam gider (<?= sayi((float) $secili['alan_da']) ?> dönüm)</td><td class="num"><?= tl($secili['toplam_gider_tl']) ?></td></tr>
+      <tr><td>Tahmini gelir</td><td class="num"><?= tl($secili['tahmini_gelir_tl']) ?></td></tr>
+      <tr><td><b>Tahmini kâr</b></td><td class="num"><b><?= $toplam_da > 0 ? tl($secili['tahmini_kar_tl']) : 'gider girilmedi' ?></b></td></tr>
+    </table>
+    <?php if ($secili['hasat_tarihi'] !== null):
+        $tam = $toplam_da > 0;
+        $fark = $tam && $secili['tahmini_kar_tl'] !== null ? (float) $secili['gerceklesen_kar_tl'] - (float) $secili['tahmini_kar_tl'] : null; ?>
+    <h2 style="margin-top:14px">Hasat sonrası: tahmin ve gerçekleşen</h2>
+    <table><tr><th></th><th class="num">Tahmini</th><th class="num">Gerçekleşen</th></tr>
+      <tr><td>Gelir</td><td class="num"><?= tl($secili['tahmini_gelir_tl']) ?></td><td class="num"><?= tl($secili['gerceklesen_gelir_tl']) ?></td></tr>
+      <tr><td><b>Kâr</b></td><td class="num"><?= $tam ? tl($secili['tahmini_kar_tl']) : 'gider girilmedi' ?></td><td class="num"><b><?= $tam ? tl($secili['gerceklesen_kar_tl']) : 'gider girilmedi' ?></b></td></tr>
+    </table>
+    <?php if ($fark !== null): ?><div class="sm" style="margin-top:4px">Gerçekleşen kâr, tahminden <?= tl(abs($fark)) ?> <?= $fark >= 0 ? 'yüksek' : 'düşük' ?>. Tahmin bugünkü kayıtlı verim ve fiyata göredir.</div><?php endif; ?>
+    <?php endif; ?>
+    <div class="note w" style="margin-top:8px">Tahmindir, garanti değildir. Gelir = alan × TÜİK son yıl il verimi × TMO fiyatı. Verim ya da fiyat kayıtlı değilse "veri yok" yazar.</div>
+  </div>
+</div>
+<?php senaryo_karti($secili, $parsel['il'] ?? null, (float) $toplam_da); ?>
+<?php endif; ?>
+</div></div></div></body></html>

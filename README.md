@@ -41,8 +41,9 @@ Proje 8 haftalıktır (26.10–21.12.2026). Tasarım çıktıları 02.11.2026'da
 | Haritada parsel çizme, alan hesabı, kaydetme, silme | Çalışıyor |
 | NDVI zaman serisi, 7 günlük hava, tahmini toprak (veritabanından) | Çalışıyor |
 | Toprak ölçümü ekleme, ürün uygunluk puanı | Çalışıyor |
-| Ekim ve hasat kaydı, maliyet ve kâr | Prototip ekranı, veritabanına bağlanacak (Hafta 6–7) |
-| Raporlar, CSV dışa aktarma, grafikler | Planlandı (Hafta 7) |
+| Ekim, gider, hasat, tahmini ve gerçekleşen kâr, senaryolar | Çalışıyor |
+| Parsel raporu ve gider–kâr raporu (yazdırma, CSV) | Çalışıyor |
+| Verim ve gider dağılımı grafikleri | Planlandı (Hafta 7) |
 | Kaynak durumu, CSV içe aktarma | Planlandı (Hafta 7) |
 | Parsel paylaşımı ve danışman notu | Planlandı (Hafta 7) |
 

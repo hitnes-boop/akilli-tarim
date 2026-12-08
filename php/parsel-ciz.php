@@ -1,5 +1,5 @@
 <?php
-// parsel-ciz: prototip/parsel-ciz.html dosyasından dönüştürüldü (içerik hâlâ örnek veri)
+// parsel-ciz: prototip/parsel-ciz.html dosyasından dönüştürüldü 
 declare(strict_types=1);
 require_once __DIR__ . '/yerlesim.php';
 
@@ -12,8 +12,8 @@ const PARSEL_HATALARI = [
     'var'   => 'Bu adda bir parseliniz zaten var.',
 ];
 ?>
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Akıllı Tarım prototip W3</title><link rel="stylesheet" href="../prototip/assets/stil.css"><link rel="stylesheet" href="tam-ekran.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css"></head><body class=""><div class="app"><?php yan_menu($k, 'parsel-ciz'); ?>
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Akıllı Tarım · Yeni Tarla</title><link rel="stylesheet" href="../prototip/assets/stil.css"><link rel="stylesheet" href="tam-ekran.css">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css"></head><body class=""><div class="app"><?php yan_menu($k, 'parsel-ciz'); ?>
 <div class="main"><?php ust_bar($k, 'Yeni Tarla Ekle'); ?>
 <div class="body"><div class="row" style="grid-template-columns:1.9fr 1fr;align-items:stretch">
 <div id="harita" style="height:430px;border-radius:10px;border:1px solid var(--girdi);z-index:0"></div>
@@ -31,7 +31,7 @@ const PARSEL_HATALARI = [
 <button class="btn" type="submit" id="kaydet" style="text-align:center;cursor:pointer" disabled>Parseli kaydet</button>
 <?php if (isset($_GET['hata'])): ?><div class="note e" role="alert"><?= h(PARSEL_HATALARI[$_GET['hata']] ?? 'Parsel kaydedilemedi.') ?></div><?php endif; ?>
 </form></div></div></div></div></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="vendor/leaflet/leaflet.js"></script>
 <script>
 (function () {
   var harita = L.map('harita').setView([37.57, 32.85], 14);   // Çumra
@@ -81,4 +81,4 @@ const PARSEL_HATALARI = [
   });
 })();
 </script>
-<div class="wfnote"><b>W3 · Yeni Tarla Ekle</b> &nbsp;|&nbsp; <b>Amaç:</b> haritada sınır çizip alan hesaplamak &nbsp;|&nbsp; <b>Açtığı sayfa:</b> Ana Sayfa (kayıttan sonra)</div></body></html>
+</body></html>

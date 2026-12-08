@@ -10,8 +10,14 @@ const OTURUM_ADI = 'akilli_tarim';
 const ROL_SAYFA = [
     'Çiftçi'   => 'panel.php',
     'Danışman' => 'danisman.php',
+    'Yönetici' => 'yonetim.php',
 ];
 
-// Geliştirme sırasında hataları göster
-ini_set('display_errors', '1');
+// Kayıt formundan seçilebilen roller (Yönetici hesabı dışarıdan açılamaz)
+const KAYIT_ROLLERI = ['Çiftçi', 'Danışman'];
+
+// Hatalar ekrana basılmaz, sunucu penceresine yazılır
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+date_default_timezone_set('Europe/Istanbul');
 error_reporting(E_ALL);

@@ -1,0 +1,106 @@
+<?php
+// Hava tahmini (Open-Meteo) ve önbellek; don uyarısı
+declare(strict_types=1);
+require_once __DIR__ . '/yerlesim.php';
+
+const HAVA_ANAHTAR = 'tahmin-7gun';
+
+function hava_kaynak_id(): int
+{
+    return (int) db()->query("SELECT kaynak_id FROM KAYNAK WHERE tur = 'Hava' ORDER BY kaynak_id LIMIT 1")->fetchColumn();
+}
+
+// Önbellekteki son tahmin: ['gunler' => [...], 'zaman' => '...'] ya da null
+function hava_oku(int $parsel_id): ?array
+{
+    $st = db()->prepare('SELECT ham_json, cekilme_zamani FROM ONBELLEK WHERE kaynak_id = :k AND parsel_id = :p AND anahtar = :a');
+    $st->execute([':k' => hava_kaynak_id(), ':p' => $parsel_id, ':a' => HAVA_ANAHTAR]);
+    $r = $st->fetch();
+    $j = $r ? json_decode($r['ham_json'], true) : null;
+    return isset($j['gunler']) && is_array($j['gunler']) ? ['gunler' => $j['gunler'], 'zaman' => $r['cekilme_zamani']] : null;
+}
+
+// Parsel sınırının köşe ortalaması [enlem, boylam]
+function parsel_merkezi(string $geojson): ?array
+{
+    $g = json_decode($geojson, true);
+    if (($g['type'] ?? '') === 'Feature') $g = $g['geometry'] ?? null;
+    $h = $g['coordinates'][0] ?? null;
+    if (!is_array($h) || !$h) return null;
+    return [array_sum(array_column($h, 1)) / count($h), array_sum(array_column($h, 0)) / count($h)];
+}
+
+// Open-Meteo'dan çekip önbelleğe yazar. Başarısızsa eski veri kalır.
+function hava_guncelle(array $parsel): bool
+{
+    $m = parsel_merkezi((string) $parsel['sinir_geojson']);
+    $kid = hava_kaynak_id();
+    $durum = db()->prepare('UPDATE KAYNAK SET durum = :d, son_basari = COALESCE(:s, son_basari) WHERE kaynak_id = :k');
+    if (!$m) return false;
+    $url = 'https://api.open-meteo.com/v1/forecast?' . http_build_query([
+        'latitude' => round($m[0], 4), 'longitude' => round($m[1], 4),
+        'daily' => 'temperature_2m_min,temperature_2m_max,precipitation_sum',
+        'timezone' => 'auto', 'forecast_days' => 7,
+    ]);
+    $ham = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 6]]));
+    $d = $ham !== false ? (json_decode($ham, true)['daily'] ?? null) : null;
+    if (!is_array($d) || empty($d['time'])) {
+        $durum->execute([':d' => 'Önbellekte', ':s' => null, ':k' => $kid]);
+        return false;
+    }
+    $gunler = [];
+    foreach ($d['time'] as $i => $t) {
+        $gunler[] = ['tarih' => $t, 'min' => $d['temperature_2m_min'][$i] ?? null,
+                     'maks' => $d['temperature_2m_max'][$i] ?? null, 'yagis' => $d['precipitation_sum'][$i] ?? null];
+    }
+    $st = db()->prepare('INSERT OR REPLACE INTO ONBELLEK (kaynak_id, parsel_id, anahtar, ham_json, cekilme_zamani) VALUES (:k, :p, :a, :j, :z)');
+    $st->execute([':k' => $kid, ':p' => $parsel['parsel_id'], ':a' => HAVA_ANAHTAR,
+                  ':j' => json_encode(['gunler' => $gunler]), ':z' => date('Y-m-d H:i:s')]);
+    $durum->execute([':d' => 'Çalışıyor', ':s' => date('Y-m-d'), ':k' => $kid]);
+    return true;
+}
+
+// İlk don günü (en düşük sıcaklık ≤ 0); geçmiş günler sayılmaz
+function don_gunu(?array $hava): ?array
+{
+    foreach ($hava['gunler'] ?? [] as $g) {
+        if ($g['min'] !== null && $g['min'] <= 0 && $g['tarih'] >= date('Y-m-d')) return $g;
+    }
+    return null;
+}
+
+function hava_kartlari(array $parsel): void
+{
+    $pid = (int) $parsel['parsel_id'];
+    $hava = hava_oku($pid);
+    $tarih = fn(string $s, string $b = 'd.m'): string => date_create($s)->format($b);
+    $n = fn($v): string => $v === null ? '—' : number_format((float) $v, 0, ',', '.');
+
+    echo '<div class="row" style="grid-template-columns:1.2fr 1fr"><div class="card"><h2>Hava (7 gün)</h2>';
+    if (!$hava) {
+        echo '<div class="bos">Bu parsel için henüz hava verisi çekilmedi.</div>';
+    } else {
+        echo '<div class="sm" style="margin-bottom:8px">Open-Meteo · çekilme: ' . h($tarih($hava['zaman'], 'd.m.Y H:i')) . '</div>';
+        echo '<table><tr><th>Gün</th><th class="num">Min °C</th><th class="num">Maks °C</th><th class="num">Yağış (mm)</th></tr>';
+        foreach ($hava['gunler'] as $g) {
+            $don = $g['min'] !== null && $g['min'] <= 0;
+            echo '<tr><td>' . h($tarih($g['tarih'])) . ($don ? ' <span class="chip e">Don</span>' : '') . '</td><td class="num">' . $n($g['min'])
+               . '</td><td class="num">' . $n($g['maks']) . '</td><td class="num">' . $n($g['yagis']) . '</td></tr>';
+        }
+        echo '</table>';
+    }
+    echo '<form method="post" action="hava_guncelle.php" style="margin-top:10px"><input type="hidden" name="parsel_id" value="' . $pid . '">'
+       . '<button class="btn s" type="submit">Havayı güncelle</button></form>';
+    if (($_GET['hava'] ?? '') === 'tamam') echo '<div class="note ok" style="margin-top:8px">Hava verisi güncellendi.</div>';
+    if (($_GET['hava'] ?? '') === 'hata') echo '<div class="note w" style="margin-top:8px">Open-Meteo’ya ulaşılamadı; son çekilen veri gösteriliyor.</div>';
+    echo '</div><div class="card"><h2>Veri durumu</h2><table><tr><th>Kaynak</th><th>Durum</th><th>Son başarı</th></tr>';
+    foreach (db()->query("SELECT ad, durum, son_basari FROM KAYNAK WHERE tur IN ('Uydu','Hava','Toprak') ORDER BY kaynak_id")->fetchAll() as $k) {
+        $sinif = $k['durum'] === 'Çalışıyor' ? '' : ($k['durum'] === 'Önbellekte' ? ' w' : ' e');
+        echo '<tr><td>' . h($k['ad']) . '</td><td><span class="chip' . $sinif . '">' . h($k['durum']) . '</span></td><td>'
+           . ($k['son_basari'] ? h($tarih($k['son_basari'], 'd.m.Y')) : '—') . '</td></tr>';
+    }
+    echo '</table>';
+    $don = don_gunu($hava);
+    if ($don) echo '<div class="note e" style="margin-top:10px">Don riski: ' . h($tarih($don['tarih'], 'd.m.Y')) . ', ' . $n($don['min']) . ' °C.</div>';
+    echo '</div></div>';
+}

@@ -29,7 +29,7 @@ CREATE TABLE KULLANICI (
     email         TEXT NOT NULL UNIQUE,
     parola_tuz    TEXT NOT NULL,
     parola_hash   TEXT NOT NULL,
-    rol           TEXT NOT NULL CHECK (rol IN ('Çiftçi','Danışman')),
+    rol           TEXT NOT NULL CHECK (rol IN ('Çiftçi','Danışman','Yönetici')),
     aktif         INTEGER NOT NULL DEFAULT 1 CHECK (aktif IN (0, 1)),
     kayit_tarihi  TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -87,6 +87,12 @@ CREATE TABLE URUN (
     kaynak_id   INTEGER NOT NULL REFERENCES KAYNAK(kaynak_id),
     CHECK (ph_min <= ph_max)
 );
+CREATE TABLE URUN_IKLIM (
+    urun_id INTEGER PRIMARY KEY REFERENCES URUN(urun_id),
+    sic_opt_min REAL NOT NULL, sic_opt_max REAL NOT NULL, sic_min REAL NOT NULL, sic_max REAL NOT NULL,
+    yagis_opt_min REAL NOT NULL, yagis_min REAL NOT NULL, gun_min INTEGER NOT NULL,
+    kaynak_id INTEGER NOT NULL REFERENCES KAYNAK(kaynak_id));
+
 CREATE TABLE EKIM (
     ekim_id      INTEGER PRIMARY KEY,
     parsel_id    INTEGER NOT NULL REFERENCES PARSEL(parsel_id) ON DELETE CASCADE,
@@ -178,24 +184,29 @@ FROM PARSEL p
 JOIN KULLANICI k ON k.kullanici_id = p.kullanici_id
 LEFT JOIN v_son_toprak s ON s.parsel_id = p.parsel_id;
 
+CREATE TABLE EKIM_TAHMIN (
+    ekim_id INTEGER PRIMARY KEY REFERENCES EKIM(ekim_id) ON DELETE CASCADE,
+    verim_kg_da REAL CHECK (verim_kg_da > 0),
+    fiyat_tl_ton REAL CHECK (fiyat_tl_ton > 0));
 CREATE VIEW v_ekim_kar AS
-SELECT e.ekim_id, p.ad AS parsel, u.ad AS urun, e.sezon_yil, e.durum, p.alan_da,
-       ROUND(COALESCE(g.gider_da, 0) * p.alan_da, 2) AS toplam_gider_tl,
-       ROUND(p.alan_da * v.son_verim * f.fiyat_tl_ton / 1000.0, 2) AS tahmini_gelir_tl,
-       ROUND(p.alan_da * v.son_verim * f.fiyat_tl_ton / 1000.0 - COALESCE(g.gider_da, 0) * p.alan_da, 2) AS tahmini_kar_tl,
-       ROUND(h.miktar_kg * h.satis_fiyati_tl_kg, 2) AS gerceklesen_gelir_tl,
-       ROUND(h.miktar_kg * h.satis_fiyati_tl_kg - COALESCE(g.gider_da, 0) * p.alan_da, 2) AS gerceklesen_kar_tl
-FROM EKIM e
-JOIN PARSEL p ON p.parsel_id = e.parsel_id
-JOIN URUN u ON u.urun_id = e.urun_id
-LEFT JOIN (SELECT ekim_id, SUM(tutar) AS gider_da FROM EKIM_GIDER GROUP BY ekim_id) g ON g.ekim_id = e.ekim_id
-LEFT JOIN (SELECT v1.urun_id, v1.il, v1.verim_kg_da AS son_verim FROM VERIM v1
-           WHERE v1.yil = (SELECT MAX(v2.yil) FROM VERIM v2 WHERE v2.urun_id = v1.urun_id AND v2.il = v1.il)) v
-       ON v.urun_id = e.urun_id AND v.il = p.il
-LEFT JOIN (SELECT urun_id, fiyat_tl_ton FROM FIYAT f1
-           WHERE f1.tarih = (SELECT MAX(f2.tarih) FROM FIYAT f2 WHERE f2.urun_id = f1.urun_id)) f
-       ON f.urun_id = e.urun_id
-LEFT JOIN HASAT h ON h.ekim_id = e.ekim_id;
+SELECT x.ekim_id, x.parsel, x.urun, x.sezon_yil, x.durum, x.alan_da,
+       ROUND(x.gider_da * x.alan_da, 2) AS toplam_gider_tl,
+       ROUND(x.alan_da * x.verim * x.fiyat / 1000.0, 2) AS tahmini_gelir_tl,
+       ROUND(x.alan_da * x.verim * x.fiyat / 1000.0 - x.gider_da * x.alan_da, 2) AS tahmini_kar_tl,
+       ROUND(x.miktar_kg * x.satis_fiyati_tl_kg, 2) AS gerceklesen_gelir_tl,
+       ROUND(x.miktar_kg * x.satis_fiyati_tl_kg - x.gider_da * x.alan_da, 2) AS gerceklesen_kar_tl
+FROM (SELECT e.ekim_id, p.ad AS parsel, u.ad AS urun, e.sezon_yil, e.durum, p.alan_da, h.miktar_kg, h.satis_fiyati_tl_kg,
+             COALESCE((SELECT SUM(tutar) FROM EKIM_GIDER g WHERE g.ekim_id = e.ekim_id), 0) AS gider_da,
+             COALESCE(t.verim_kg_da,
+                      (SELECT verim_kg_da FROM VERIM v WHERE v.urun_id = e.urun_id AND v.il = p.il ORDER BY yil DESC LIMIT 1),
+                      (SELECT verim_kg_da FROM VERIM v WHERE v.urun_id = e.urun_id AND v.il = 'Türkiye' ORDER BY yil DESC LIMIT 1)) AS verim,
+             COALESCE(t.fiyat_tl_ton,
+                      (SELECT fiyat_tl_ton FROM FIYAT f WHERE f.urun_id = e.urun_id ORDER BY tarih DESC, fiyat_id DESC LIMIT 1)) AS fiyat
+        FROM EKIM e
+        JOIN PARSEL p ON p.parsel_id = e.parsel_id
+        JOIN URUN u ON u.urun_id = e.urun_id
+        LEFT JOIN EKIM_TAHMIN t ON t.ekim_id = e.ekim_id
+        LEFT JOIN HASAT h ON h.ekim_id = e.ekim_id) x;
 
 -- ---------------------------------------------------------------- TETİKLEYİCİLER (iş kuralları)
 CREATE TRIGGER tr_parsel_sahip_rol BEFORE INSERT ON PARSEL

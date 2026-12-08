@@ -43,6 +43,14 @@ function giris_gerekli(): array
         header('Location: index.php');
         exit;
     }
+    require_once __DIR__ . '/db.php';
+    $st = db()->prepare('SELECT 1 FROM KULLANICI WHERE kullanici_id = :id AND rol = :r AND aktif = 1');
+    $st->execute([':id' => $k['id'], ':r' => $k['rol']]);
+    if (!$st->fetchColumn()) {
+        oturum_kapat();
+        header('Location: index.php');
+        exit;
+    }
     return $k;
 }
 

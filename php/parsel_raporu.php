@@ -25,7 +25,7 @@ $kaynaklar = db()->query("SELECT ad, url FROM KAYNAK WHERE tur IN ('Fiyat','Veri
 $hucre = fn($v): string => $v === null ? '—' : sayi((float) $v, 0);
 $konum = trim(($parsel['il'] ?? '') . ' / ' . ($parsel['ilce'] ?? ''), ' /');
 ?>
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Parsel raporu · <?= h($parsel['ad']) ?></title><link rel="stylesheet" href="../prototip/assets/stil.css">
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Parsel raporu · <?= h($parsel['ad']) ?></title><link rel="stylesheet" href="../prototip/assets/stil.css"><link rel="stylesheet" href="tam-ekran.css">
 <style>
   html, body { height: auto; overflow: auto }
   .rapor { max-width: 820px; margin: 16px auto; padding: 0 12px; display: grid; gap: 10px }
@@ -44,7 +44,7 @@ $konum = trim(($parsel['il'] ?? '') . ' / ' . ($parsel['ilce'] ?? ''), ' /');
     </table></div>
 
   <div class="card"><h2>Son toprak ölçümü</h2>
-    <?php if (!$toprak): ?><p class="sm">Ölçüm girilmemiş.</p><?php else: ?>
+    <?php if (!$toprak): ?><div class="bos">Bu parsel için toprak ölçümü girilmemiş.<a class="btn s yazdirma-disi" href="detay-toprak.php?id=<?= $pid ?>">Ölçüm gir</a></div><?php else: ?>
     <table><tr><th>Tarih</th><th>Yöntem</th><th class="num">pH</th><th class="num">Nem %</th><th>Tuz</th><th>Fosfor</th></tr>
       <tr><td><?= h(tarih_tr($toprak['olcum_tarihi'])) ?></td><td><?= h($toprak['yontem']) ?></td>
         <td class="num"><?= ondalik($toprak['ph'] === null ? null : (float) $toprak['ph'], 1) ?></td>
@@ -53,18 +53,18 @@ $konum = trim(($parsel['il'] ?? '') . ' / ' . ($parsel['ilce'] ?? ''), ' /');
     <?php endif; ?></div>
 
   <div class="card"><h2>Ürün uygunluk puanı</h2>
-    <?php if (!$puanlar): ?><p class="sm">Puan için toprak ölçümü gerekli.</p><?php else: ?>
+    <?php if (!$puanlar): ?><div class="bos">Ürün puanı, toprak ölçümü girilince hesaplanır.</div><?php else: ?>
     <table><tr><th>Ürün</th><th class="num">Puan</th><th>Gerekçe</th></tr>
     <?php foreach ($puanlar as $p): ?><tr><td><?= h($p['ad']) ?></td><td class="num">%<?= (int) $p['puan'] ?></td><td><?= h($p['not'] ? implode('; ', $p['not']) : 'ceza yok') ?></td></tr><?php endforeach; ?>
     </table><?php endif; ?></div>
 
   <div class="card"><h2>Bitki örtüsü (NDVI)</h2>
-    <?php if (!$ndvi): ?><p class="sm">Uydu verisi yok.</p><?php else: ?>
+    <?php if (!$ndvi): ?><div class="bos">Bu parsel için kayıtlı uydu verisi yok. Canlı uydu bağlantısı henüz eklenmedi.</div><?php else: ?>
     <p>Son değer <b><?= ondalik((float) $ndvi['ort_ndvi']) ?></b> (<?= h(ndvi_sinifi((float) $ndvi['ort_ndvi'])[1]) ?>) · görüntü <?= h(tarih_tr($ndvi['goruntu_tarihi'])) ?> · <?= h($ndvi['kaynak']) ?></p>
     <?php endif; ?></div>
 
   <div class="card"><h2>Ekim, gider ve kâr (TL)</h2>
-    <?php if (!$ekimler): ?><p class="sm">Ekim kaydı yok.</p><?php else: ?>
+    <?php if (!$ekimler): ?><div class="bos">Henüz ekim kaydı yok.<a class="btn s yazdirma-disi" href="ekim.php?id=<?= $pid ?>">Ekim kaydet</a></div><?php else: ?>
     <table><tr><th>Sezon</th><th>Ürün</th><th>Durum</th><th class="num">Gider</th><th class="num">Tahmini kâr</th><th class="num">Gerç. kâr</th></tr>
     <?php foreach ($ekimler as $e): ?><tr><td><?= (int) $e['sezon_yil'] ?></td><td><?= h($e['urun']) ?></td><td><?= h($e['durum']) ?></td>
       <td class="num"><?= $hucre($e['toplam_gider_tl']) ?></td><td class="num"><?= $hucre($e['tahmini_kar_tl']) ?></td><td class="num"><?= $hucre($e['gerceklesen_kar_tl']) ?></td></tr><?php endforeach; ?>

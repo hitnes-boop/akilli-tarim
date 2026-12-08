@@ -2,6 +2,7 @@
 // Ekim kaydı ve ekim listesi (M3)
 declare(strict_types=1);
 require_once __DIR__ . '/ekim_ortak.php';
+require_once __DIR__ . '/ekim_rehberi.php';
 
 $k = rol_gerekli('Çiftçi');
 $parsel = parsel_sec($k);
@@ -86,7 +87,12 @@ foreach ($ekimler as $a) {
         <td><span class="chip<?= $e['durum'] === 'Planlandı' ? ' w' : '' ?>"><?= h($e['durum']) ?></span></td>
         <td><?= $e['ekim_tarihi'] ? h(date_create($e['ekim_tarihi'])->format('d.m.Y')) : '—' ?></td>
         <td class="num"><?= (float) $e['toplam_gider_tl'] > 0 ? tl($e['toplam_gider_tl']) : 'girilmedi' ?></td>
-        <td><a class="btn s g" href="maliyet.php?id=<?= $pid ?>&amp;ekim=<?= (int) $e['ekim_id'] ?>">Gider gir</a></td></tr>
+        <td style="white-space:nowrap"><a class="btn s g" href="maliyet.php?id=<?= $pid ?>&amp;ekim=<?= (int) $e['ekim_id'] ?>">Gider gir</a>
+        <?php if ($e['durum'] === 'Planlandı'): ?>
+          <form method="post" action="ekim_islem.php" style="display:inline"><input type="hidden" name="ekim_id" value="<?= (int) $e['ekim_id'] ?>">
+            <button class="btn s" name="islem" value="ekildi">Ekildi</button>
+            <button class="btn s g" name="islem" value="sil" onclick="return confirm('Planlanan ekim silinsin mi?')">Sil</button></form>
+        <?php endif; ?></td></tr>
     <?php endforeach; ?>
     </table>
     <?php $hasatlar = array_filter($ekimler, fn($e) => $e['hasat_tarihi'] !== null); ?>
@@ -105,4 +111,16 @@ foreach ($ekimler as $a) {
     <?php endif; ?>
     <?php if ($munavebe !== null): ?><div class="note w" style="margin-top:8px"><b>Münavebe:</b> <?= h($munavebe) ?>. Ürün sırasını değiştirmek düşünülebilir.</div><?php endif; ?>
   </div>
-</div></div></div></div></body></html>
+</div>
+<?php
+  $adlar = array_column($urunler, 'ad');
+  $rehber = in_array($_GET['rehber'] ?? '', $adlar, true) ? $_GET['rehber'] : ($ekimler[0]['urun'] ?? $adlar[0]);
+?>
+<form method="get" action="ekim.php" class="card" style="display:flex;gap:10px;align-items:center" id="rehber">
+  <input type="hidden" name="id" value="<?= $pid ?>">
+  <label for="r_urun"><b>Ekim rehberini gör:</b></label>
+  <select class="in" id="r_urun" name="rehber" onchange="this.form.submit()"><?php foreach ($adlar as $a): ?><option<?= $a === $rehber ? ' selected' : '' ?>><?= h($a) ?></option><?php endforeach; ?></select>
+  <button class="btn s" type="submit">Göster</button>
+</form>
+<?php ekim_rehberi_karti($parsel, $rehber); ?>
+</div></div></div></body></html>

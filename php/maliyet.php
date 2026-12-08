@@ -2,6 +2,8 @@
 // Gider girişi ve tahmini gelir/kâr özeti (M3)
 declare(strict_types=1);
 require_once __DIR__ . '/senaryo.php';
+require_once __DIR__ . '/grafik.php';
+require_once __DIR__ . '/oneri.php';
 
 $k = rol_gerekli('Çiftçi');
 $parsel = parsel_sec($k);
@@ -71,9 +73,27 @@ $toplam_da = array_sum(array_map(fn($r) => (float) $r['tutar'], $kalemler));
     </table>
     <?php if ($fark !== null): ?><div class="sm" style="margin-top:4px">Gerçekleşen kâr, tahminden <?= tl(abs($fark)) ?> <?= $fark >= 0 ? 'yüksek' : 'düşük' ?>. Tahmin bugünkü kayıtlı verim ve fiyata göredir.</div><?php endif; ?>
     <?php endif; ?>
-    <div class="note w" style="margin-top:8px">Tahmindir, garanti değildir. Gelir = alan × TÜİK son yıl il verimi × TMO fiyatı. Verim ya da fiyat kayıtlı değilse "veri yok" yazar.</div>
+    <?php
+      $t = db()->prepare('SELECT * FROM EKIM_TAHMIN WHERE ekim_id = ?'); $t->execute([$secili['ekim_id']]); $t = $t->fetch() ?: [];
+      $v = db()->prepare("SELECT verim_kg_da, il, yil FROM VERIM WHERE urun_id = :u AND il IN (:il, 'Türkiye') ORDER BY il = 'Türkiye', yil DESC LIMIT 1");
+      $v->execute([':u' => $secili['urun_id'], ':il' => (string) ($parsel['il'] ?? '')]); $v = $v->fetch();
+      $f = db()->prepare('SELECT fiyat_tl_ton FROM FIYAT WHERE urun_id = ? ORDER BY tarih DESC, fiyat_id DESC LIMIT 1'); $f->execute([$secili['urun_id']]); $f = $f->fetchColumn();
+    ?>
+    <h3 style="margin-top:14px">Kendi tahminim</h3>
+    <form method="post" action="tahmin_kaydet.php" class="f">
+      <input type="hidden" name="ekim_id" value="<?= (int) $secili['ekim_id'] ?>">
+      <div class="g2">
+        <div><label for="tv">Verim (kg/dönüm)</label><input class="in" id="tv" name="verim" inputmode="decimal" style="width:100%" value="<?= h((string) ($t['verim_kg_da'] ?? '')) ?>" placeholder="<?= $v ? h(sayi((float) $v['verim_kg_da'], 0) . ' (' . $v['il'] . ' ' . $v['yil'] . ')') : 'kayıt yok, girin' ?>"></div>
+        <div><label for="tf">Satış fiyatı (TL/ton)</label><input class="in" id="tf" name="fiyat" inputmode="decimal" style="width:100%" value="<?= h((string) ($t['fiyat_tl_ton'] ?? '')) ?>" placeholder="<?= $f ? h(sayi((float) $f, 0) . ' (kayıtlı)') : 'kayıt yok, girin' ?>"></div>
+      </div>
+      <button class="btn s" type="submit">Hesapla</button>
+      <?php if (($_GET['tahmin'] ?? '') === 'hata'): ?><div class="note e">Pozitif bir sayı girin.</div><?php endif; ?>
+    </form>
+    <div class="note w" style="margin-top:8px">Tahmindir, garanti değildir. Gelir = alan × verim × fiyat. Boş bıraktığınız alanda kayıtlı il verimi (yoksa Türkiye ortalaması) ve son kayıtlı fiyat kullanılır.</div>
   </div>
 </div>
 <?php senaryo_karti($secili, $parsel['il'] ?? null, (float) $toplam_da); ?>
+<?php oneri_karti($parsel); ?>
+<?php grafik_kartlari((int) $secili['urun_id'], $secili['urun'], $parsel['il'] ?? null, $kalemler); ?>
 <?php endif; ?>
 </div></div></div></body></html>

@@ -11,7 +11,7 @@ const ALT_SAYFALAR = [
     'detay-toprak' => 'Toprak ve Ürün Önerisi',
     'ekim'         => 'Ekim ve hasat',
     'maliyet'      => 'Maliyet ve kâr',
-    'raporlar'     => 'Mühendis raporu',
+    'raporlar'     => 'Raporlar',
 ];
 
 function sayi(?float $v, int $ondalik = 1): string
@@ -53,12 +53,13 @@ function kaynak_ozeti(): array
 
 function yan_menu(array $k, string $aktif, ?array $parsel = null): void
 {
-    $kaynak = kaynak_ozeti();
     $on = fn(bool $b): string => $b ? 'on' : '';
     echo '<nav class="side"><div class="logo">' . LOGO_SVG . h(UYGULAMA_ADI) . '</div>';
     echo '<div class="sec">GENEL</div>';
 
-    if ($k['rol'] === 'Danışman') {
+    if ($k['rol'] === 'Yönetici') {
+        echo '<a href="yonetim.php" class="' . $on($aktif === 'yonetim') . '"><b>Yönetim Paneli</b><small>Kullanıcılar ve parseller</small></a>';
+    } elseif ($k['rol'] === 'Danışman') {
         echo '<a href="danisman.php" class="' . $on($aktif === 'danisman') . '"><b>Paylaşılan Parseller</b></a>';
     } else {
         echo '<a href="panel.php" class="' . $on($aktif === 'panel') . '"><b>Ana Sayfa</b><small>Bugün yapılacaklar</small></a>';
@@ -82,8 +83,12 @@ function yan_menu(array $k, string $aktif, ?array $parsel = null): void
     }
 
     echo '<div class="sec">BİLGİ</div>';
-    echo '<a href="kaynaklar.php" class="' . $on($aktif === 'kaynaklar') . '"><b>Veriler Nereden Geliyor?</b>'
-       . '<small>' . (int) $kaynak['calisan'] . ' / ' . (int) $kaynak['toplam'] . ' kaynak çalışıyor</small></a>';
+    echo '<a href="tohumlar.php" class="' . $on($aktif === 'tohumlar') . '"><b>Ata Tohumları</b></a>';
+    if ($k['rol'] === 'Yönetici') {
+        $kaynak = kaynak_ozeti();
+        echo '<a href="kaynaklar.php" class="' . $on($aktif === 'kaynaklar') . '"><b>Veriler Nereden Geliyor?</b>'
+           . '<small>' . (int) $kaynak['calisan'] . ' / ' . (int) $kaynak['toplam'] . ' kaynak çalışıyor</small></a>';
+    }
     echo '<div class="rol">Rol: ' . h($k['rol']) . '</div></nav>';
 }
 
@@ -105,7 +110,7 @@ function parsel_harita(array $parsel): void
 {
     $geo = json_decode((string) ($parsel['sinir_geojson'] ?? ''), true);
     $konum = trim(($parsel['il'] ?? '') . ' / ' . ($parsel['ilce'] ?? ''), ' /');
-    echo '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">';
+    echo '<link rel="stylesheet" href="vendor/leaflet/leaflet.css">';
     echo '<div class="card"><h2>Parsel sınırı</h2>';
     echo '<div class="sm" style="margin-bottom:6px">' . h($parsel['ad']) . ' · ' . sayi((float) $parsel['alan_da']) . ' dönüm'
        . ($konum !== '' ? ' · ' . h($konum) : '') . '</div>';
@@ -116,7 +121,7 @@ function parsel_harita(array $parsel): void
     echo '<div id="parselHarita" style="height:240px;border-radius:10px;border:1px solid var(--girdi);z-index:0"></div></div>';
     $json = json_encode($geo, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
     echo <<<HTML
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="vendor/leaflet/leaflet.js"></script>
 <script>
 (function () {
   var harita = L.map('parselHarita', {scrollWheelZoom: false});
@@ -128,4 +133,18 @@ function parsel_harita(array $parsel): void
 })();
 </script>
 HTML;
+}
+
+// Chart.js grafiği (vendor/chartjs); kütüphane sayfada bir kez yüklenir
+function grafik_ciz(string $id, array $ayar, int $yukseklik = 220): void
+{
+    static $yuklendi = false;
+    if (!$yuklendi) {
+        echo '<script src="vendor/chartjs/chart.umd.js"></script>';
+        $yuklendi = true;
+    }
+    $ayar['options'] = ($ayar['options'] ?? []) + ['maintainAspectRatio' => false, 'animation' => false];
+    echo '<div style="position:relative;height:' . $yukseklik . 'px"><canvas id="' . h($id) . '"></canvas></div>';
+    echo '<script>new Chart(document.getElementById(' . json_encode($id) . '), '
+       . json_encode($ayar, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . ');</script>';
 }

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/oturum.php';
 
-$k = kullanici();
+$k = kullanici() === null ? null : giris_gerekli();
 if ($k !== null) {                       // zaten girişliyse kendi sayfasına
     header('Location: ' . (ROL_SAYFA[$k['rol']] ?? 'panel.php'));
     exit;
@@ -51,7 +51,8 @@ $kayit_hata = KAYIT_HATALARI[$_GET['kayit_hata'] ?? ''] ?? null;
       <?php if ($giris_hata): ?><div class="note e" role="alert">E-posta veya parola hatalı. Tekrar deneyin.</div><?php endif; ?>
     </form>
 
-    <h2 style="font-size:15px;margin:16px 0 8px">Hesabın yok mu? Kayıt ol</h2>
+    <details class="kayit"<?= $kayit_hata !== null ? ' open' : '' ?>>
+    <summary>Hesabın yok mu? <b>Kayıt ol</b></summary>
     <form class="f" method="post" action="kayit.php">
       <div><label for="k_ad">Ad soyad</label><input class="in" id="k_ad" name="ad" required maxlength="80" style="width:100%"></div>
       <div><label for="k_eposta">E-posta</label><input class="in" id="k_eposta" name="eposta" type="email" required style="width:100%"></div>
@@ -63,6 +64,7 @@ $kayit_hata = KAYIT_HATALARI[$_GET['kayit_hata'] ?? ''] ?? null;
       <button class="btn g" type="submit" style="padding:8px;cursor:pointer">Kayıt ol</button>
       <?php if ($kayit_hata !== null): ?><div class="note e" role="alert"><?= h($kayit_hata) ?></div><?php endif; ?>
     </form>
+    </details>
   </div></div>
 </div>
 </body>

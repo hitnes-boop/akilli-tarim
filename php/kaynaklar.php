@@ -1,15 +1,42 @@
 <?php
-// kaynaklar: prototip/kaynaklar.html dosyasından dönüştürüldü (içerik hâlâ örnek veri)
+// Kaynak durumu ve CSV içe aktarma (yalnızca Yönetici)
 declare(strict_types=1);
-require_once __DIR__ . '/yerlesim.php';
+require_once __DIR__ . '/olcum.php';
 
-$k = giris_gerekli();
+$k = rol_gerekli('Yönetici');
+$kaynaklar = db()->query('SELECT * FROM KAYNAK ORDER BY kaynak_id')->fetchAll();
+$guvenli = fn(string $u): bool => str_starts_with($u, 'https://');
+
+$mesajlar = [
+    'tur' => 'Veri türü geçersiz.', 'kaynak' => 'Türe uygun bir kaynak seçin.', 'dosya' => 'Dosya okunamadı (en çok 200 KB).',
+    'baslik' => 'CSV başlığı beklenenle aynı değil; içe aktarma reddedildi.', 'satir' => 'Hatalı satır var; hiçbir şey yazılmadı.',
+];
+$csv = (string) ($_GET['csv'] ?? '');
+$satir = (int) ($_GET['satir'] ?? 0);
 ?>
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Akıllı Tarım prototip W9</title><link rel="stylesheet" href="../prototip/assets/stil.css"><link rel="stylesheet" href="tam-ekran.css"></head><body class=""><div class="app"><?php yan_menu($k, 'kaynaklar'); ?>
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><title><?= h(UYGULAMA_ADI) ?> · Kaynaklar</title><link rel="stylesheet" href="../prototip/assets/stil.css"><link rel="stylesheet" href="tam-ekran.css"></head><body><div class="app"><?php yan_menu($k, 'kaynaklar'); ?>
 <div class="main"><?php ust_bar($k, 'Veriler Nereden Geliyor?'); ?>
-<div class="body"><div class="card"><h2>Kaynakların durumu</h2><table><tr><th>Kaynak</th><th>Tür</th><th>Durum</th><th>Son başarı</th></tr><tr><td>TMO 2026 Hububat Alım Fiyatları</td><td class="sm">Fiyat</td><td><span class="chip ">Çalışıyor</span></td><td class="sm">2026-06-09</td></tr><tr><td>TÜİK MEDAS Bitkisel Üretim</td><td class="sm">Verim</td><td><span class="chip ">Çalışıyor</span></td><td class="sm">2026-11-01</td></tr><tr><td>FAO BEFS RA Bitki Kataloğu</td><td class="sm">Gereksinim</td><td><span class="chip ">Çalışıyor</span></td><td class="sm">2026-11-01</td></tr><tr><td>Open-Meteo</td><td class="sm">Hava</td><td><span class="chip w">Önbellekte</span></td><td class="sm">2026-11-02</td></tr><tr><td>Earth Search (Sentinel-2)</td><td class="sm">Uydu</td><td><span class="chip e">Erişilemiyor</span></td><td class="sm">2026-11-01</td></tr></table></div>
-<div class="card"><h2>Ata tohumu kartları (kaynaklı)</h2><table><tr><th>Çeşit</th><th>Bölge</th><th>Kaynak</th></tr><tr><td><b>Siyez buğdayı</b></td><td>Kastamonu / İhsangazi</td><td class="sm">Karabak vd. 2019, Toprak Su Dergisi</td></tr><tr><td><b>Kavılca buğdayı</b></td><td>Bölge bilgisi bu kaynakta doğrulan</td><td class="sm">Özkan ve Deniz 2025, Gaziantep Üniversitesi Sosyal Bilimler Dergisi</td></tr><tr><td><b>Karakılçık buğdayı</b></td><td>Hatay</td><td class="sm">Yücel, Karakılçık Buğdayı Rehberi, Buğday Derneği</td></tr></table></div>
-<div class="card"><h2>CSV içe aktarma</h2><div class="f"><div class="g3"><div ><label>Tür</label><div class="in">fiyat ▾</div></div><div ><label>Kaynak adı</label><div class="in">TMO</div></div><div ><label>Kaynak tarihi</label><div class="in">2026-06-09</div></div></div>
-<div class="g2" style="grid-template-columns:2.5fr 1fr;align-items:end"><div ><label>Dosya (UTF-8, virgül ayraçlı)</label><div class="in">tmo-2026-alim-fiyat.csv</div></div><a class="btn" href="kaynaklar.php" style="text-align:center">İçe aktar</a></div>
-<div class="note ok">Başlık satırı doğru. 2 satır eklendi, 0 satır reddedildi. Her satır kaynak_id ile kaydedilir.</div></div></div></div></div></div>
-<div class="wfnote"><b>W9 · Veriler Nereden Geliyor?</b> &nbsp;|&nbsp; <b>Amaç:</b> kaynak durumu, tohum kartları ve CSV içe aktarma &nbsp;|&nbsp; <b>Açtığı sayfa:</b> Ana Sayfa, Raporlar</div></body></html>
+<div class="body">
+  <div class="card"><h2>Kaynakların durumu</h2>
+    <table><tr><th>Kaynak</th><th>Tür</th><th>Durum</th><th>Son başarı</th></tr>
+    <?php foreach ($kaynaklar as $r): $s = $r['durum'] === 'Çalışıyor' ? '' : ($r['durum'] === 'Önbellekte' ? ' w' : ' e'); ?>
+      <tr><td><?php if ($guvenli($r['url'])): ?><a href="<?= h($r['url']) ?>" target="_blank" rel="noopener" style="text-decoration:underline"><?= h($r['ad']) ?></a><?php else: ?><?= h($r['ad']) ?><?php endif; ?></td>
+        <td><?= h($r['tur']) ?></td><td><span class="chip<?= $s ?>"><?= h($r['durum']) ?></span></td><td><?= h(tarih_tr($r['son_basari'])) ?></td></tr>
+    <?php endforeach; ?></table>
+  </div>
+
+  <div class="card"><h2>CSV içe aktarma</h2>
+    <div class="sm" style="margin-bottom:10px">Ayraç noktalı virgül. Fiyat başlığı: <b>urun;fiyat_tl_ton;tarih</b> · Verim başlığı: <b>urun;il;yil;verim_kg_da</b></div>
+    <form method="post" action="csv_ice_aktar.php" enctype="multipart/form-data" class="f">
+      <div class="g3">
+        <div><label for="tur">Veri türü</label><select class="in" id="tur" name="tur" style="width:100%"><option value="fiyat">Alım fiyatı</option><option value="verim">Verim</option></select></div>
+        <div><label for="kaynak">Kaynak</label><select class="in" id="kaynak" name="kaynak_id" style="width:100%">
+          <?php foreach ($kaynaklar as $r) if (in_array($r['tur'], ['Fiyat', 'Verim'], true)): ?><option value="<?= (int) $r['kaynak_id'] ?>"><?= h($r['tur'] . ': ' . $r['ad']) ?></option><?php endif; ?></select></div>
+        <div><label for="dosya">CSV dosyası</label><input class="in" id="dosya" type="file" name="dosya" accept=".csv" required style="width:100%"></div>
+      </div>
+      <button class="btn" type="submit" style="justify-self:start">İçe aktar</button>
+      <?php if ($csv === 'tamam'): ?><div class="note ok"><?= $satir ?> satır içe aktarıldı.</div>
+      <?php elseif (isset($mesajlar[$csv])): ?><div class="note e"><?= h($mesajlar[$csv]) ?><?= $csv === 'satir' ? ' (satır ' . $satir . ')' : '' ?></div><?php endif; ?>
+    </form>
+  </div>
+</div></div></div></body></html>

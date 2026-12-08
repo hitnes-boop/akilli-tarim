@@ -78,5 +78,5 @@ try {
     throw $e;
 }
 
-header('Location: panel.php');
+header('Location: detay-toprak.php?id=' . db()->lastInsertId());
 exit;

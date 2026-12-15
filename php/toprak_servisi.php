@@ -13,7 +13,7 @@ $st->execute([':p' => is_int($pid) ? $pid : 0, ':k' => $k['id']]);
 $parsel = $st->fetch();
 if (!$parsel) { header('Location: panel.php'); exit; }
 
-$kid = (int) db()->query("SELECT kaynak_id FROM KAYNAK WHERE tur = 'Toprak' ORDER BY kaynak_id LIMIT 1")->fetchColumn();
+$kid = kaynak_id('Toprak');
 $don = function (string $sonuc, ?float $ph = null) use ($pid): never {
     header('Location: detay-toprak.php?id=' . $pid . '&servis=' . $sonuc . ($ph !== null ? '&ph=' . $ph : ''));
     exit;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/yerlesim.php';
 require_once __DIR__ . '/hava.php';
 require_once __DIR__ . '/gorev_ortak.php';
+require_once __DIR__ . '/ekim_ortak.php';
 
 $k = rol_gerekli('Çiftçi');
 
@@ -42,25 +43,17 @@ foreach ($parseller as $p) {
 
 // Uyarılar
 $uyarilar = [];
-$ms = db()->prepare(
-    "SELECT a.sezon_yil, ua.ad AS urun, ub.ad AS onceki, ua.kategori
-       FROM EKIM a JOIN URUN ua ON ua.urun_id = a.urun_id
-       JOIN EKIM b ON b.parsel_id = a.parsel_id AND b.sezon_yil = a.sezon_yil - 1
-       JOIN URUN ub ON ub.urun_id = b.urun_id AND ub.kategori = ua.kategori
-      WHERE a.parsel_id = :p AND a.durum <> 'İptal' AND b.durum <> 'İptal'
-      ORDER BY a.sezon_yil DESC LIMIT 1"
-);
 foreach ($parseller as $p) {
-    $don = don_gunu(hava_oku((int) $p['parsel_id']));
+    $hava = hava_oku((int) $p['parsel_id']);
+    $don = don_gunu($hava);
     if ($don) $uyarilar[] = ['e', 'Don', $p['parsel'] . ': ' . date_create($don['tarih'])->format('d.m.Y') . ' için en düşük ' . (int) round((float) $don['min']) . ' °C.'];
-    foreach (hava_oku((int) $p['parsel_id'])['gunler'] ?? [] as $g) {      // sıcak ve kuvvetli yağış: ilk gün yeter
+    foreach ($hava['gunler'] ?? [] as $g) {      // sıcak ve kuvvetli yağış: ilk gün yeter
         if ($g['tarih'] < date('Y-m-d')) continue;
         $gun = date_create($g['tarih'])->format('d.m.Y');
         if ((float) $g['maks'] >= 35) { $uyarilar[] = ['w', 'Sıcak', $p['parsel'] . ': ' . $gun . ' günü ' . round((float) $g['maks']) . ' °C. Sulamayı sabah ya da akşam yapın.']; break; }
         if ((float) $g['yagis'] >= 20) { $uyarilar[] = ['w', 'Kuvvetli yağış', $p['parsel'] . ': ' . $gun . ' günü ' . round((float) $g['yagis']) . ' mm. İlaçlama ve gübrelemeyi erteleyin.']; break; }
     }
-    $ms->execute([':p' => $p['parsel_id']]);
-    if ($m = $ms->fetch()) $uyarilar[] = ['w', 'Münavebe', $p['parsel'] . ': ' . ($m['sezon_yil'] - 1) . ' ' . $m['onceki'] . ' → ' . $m['sezon_yil'] . ' ' . $m['urun'] . ' (ikisi de ' . $m['kategori'] . ').'];
+    if ($m = munavebe_cifti((int) $p['parsel_id'])) $uyarilar[] = ['w', 'Münavebe', $p['parsel'] . ': ' . ($m['sezon_yil'] - 1) . ' ' . $m['onceki'] . ' → ' . $m['sezon_yil'] . ' ' . $m['urun'] . ' (ikisi de ' . $m['kategori'] . ').'];
 }
 foreach (yaklasan_gorevler((int) $k['id']) as $g) {
     $uyarilar[] = [$g['tarih'] < date('Y-m-d') ? 'e' : 'w', 'İş', $g['parsel'] . ': ' . date_create($g['tarih'])->format('d.m.Y') . ' ' . $g['tur'] . ($g['aciklama'] !== '' ? ' (' . $g['aciklama'] . ')' : '')];
@@ -72,7 +65,8 @@ foreach (yaklasan_gorevler((int) $k['id']) as $g) {
 <head>
 <meta charset="utf-8">
 <title><?= h(UYGULAMA_ADI) ?> · Ana Sayfa</title>
-<link rel="stylesheet" href="../prototip/assets/stil.css"><link rel="stylesheet" href="tam-ekran.css">
+<link rel="stylesheet" href="../prototip/assets/stil.css">
+<link rel="stylesheet" href="tam-ekran.css">
 </head>
 <body>
 <div class="app">

@@ -7,7 +7,7 @@ const HAVA_ANAHTAR = 'tahmin-7gun';
 
 function hava_kaynak_id(): int
 {
-    return (int) db()->query("SELECT kaynak_id FROM KAYNAK WHERE tur = 'Hava' ORDER BY kaynak_id LIMIT 1")->fetchColumn();
+    return kaynak_id('Hava');
 }
 
 // Önbellekteki son tahmin: ['gunler' => [...], 'zaman' => '...'] ya da null

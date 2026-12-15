@@ -15,8 +15,18 @@ const PARSEL_HATALARI = [
 // İl → ilçeler (kaynak: turkiyeapi.dev, 13.12.2026'da indirildi)
 $iller = json_decode((string) file_get_contents(__DIR__ . '/il_ilce.json'), true) ?: [];
 ?>
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Akıllı Tarım · Yeni Tarla</title><link rel="stylesheet" href="../prototip/assets/stil.css"><link rel="stylesheet" href="tam-ekran.css">
-<link rel="stylesheet" href="vendor/leaflet/leaflet.css"></head><body class=""><div class="app"><?php yan_menu($k, 'parsel-ciz'); ?>
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Akıllı Tarım · Yeni Tarla</title>
+<link rel="stylesheet" href="../prototip/assets/stil.css">
+<link rel="stylesheet" href="tam-ekran.css">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+</head>
+<body class="">
+<div class="app">
+<?php yan_menu($k, 'parsel-ciz'); ?>
 <div class="main"><?php ust_bar($k, 'Yeni Tarla Ekle'); ?>
 <div class="body"><div class="row" style="grid-template-columns:1.9fr 1fr;align-items:stretch">
 <div id="harita" style="height:430px;border-radius:10px;border:1px solid var(--girdi);z-index:0"></div>
@@ -32,6 +42,7 @@ $iller = json_decode((string) file_get_contents(__DIR__ . '/il_ilce.json'), true
 <textarea class="in" id="koordinat" rows="5" style="width:100%" placeholder="37.57000, 32.85000&#10;37.57000, 32.85370&#10;37.57300, 32.85370&#10;37.57300, 32.85000"></textarea>
 <div class="sm">Köşeleri tarlanın çevresini dolaşır sırayla yazın. Haritaya tıklayarak da çizebilirsiniz.</div>
 <button class="btn g" type="button" id="ciz" style="margin-top:6px;cursor:pointer">Haritada çiz</button>
+
 <div class="note e" id="koordinatHata" role="alert" style="display:none;margin-top:6px"></div></div>
 <div><label>Köşe listesi</label><div class="sm" id="koseListe">Haritada köşelere tıklayın (en az 3).</div></div>
 <input type="hidden" id="sinir" name="sinir_geojson">

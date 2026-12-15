@@ -27,7 +27,17 @@ $parseller = db()->query(
 )->fetchAll();
 $rolSay = array_count_values(array_column($kullanicilar, 'rol'));
 ?>
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><title><?= h(UYGULAMA_ADI) ?> · Yönetim</title><link rel="stylesheet" href="../prototip/assets/stil.css"><link rel="stylesheet" href="tam-ekran.css"></head><body><div class="app"><?php yan_menu($k, 'yonetim'); ?>
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title><?= h(UYGULAMA_ADI) ?> · Yönetim</title>
+<link rel="stylesheet" href="../prototip/assets/stil.css">
+<link rel="stylesheet" href="tam-ekran.css">
+</head>
+<body>
+<div class="app">
+<?php yan_menu($k, 'yonetim'); ?>
 <div class="main"><?php ust_bar($k, 'Yönetim Paneli'); ?>
 <div class="body">
   <?php if (isset($_GET['tamam'])): ?><div class="note ok">Hesap durumu güncellendi.</div><?php endif; ?>

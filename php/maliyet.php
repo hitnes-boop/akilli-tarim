@@ -18,6 +18,10 @@ foreach ($ekimler as $e) {
 }
 
 $kalemler = [];
+$tahmin = [];            // çiftçinin kendi verim ve fiyat beklentisi
+$bolge_verimi = null;    // ilin (yoksa Türkiye'nin) kayıtlı verimi
+$son_fiyat = false;      // ürünün en son kayıtlı fiyatı
+$fiyat = 0.0;            // başabaş hesabında kullanılan fiyat: çiftçinin tahmini, yoksa son kayıtlı fiyat
 if ($secili) {
     $st = db()->prepare(
         'SELECT k.kalem_id, k.ad, g.tutar FROM KALEM k
@@ -26,10 +30,24 @@ if ($secili) {
     );
     $st->execute([':e' => $secili['ekim_id']]);
     $kalemler = $st->fetchAll();
+    $tahmin = ekim_tahmini((int) $secili['ekim_id']);
+    $bolge_verimi = bolge_verimi((int) $secili['urun_id'], $parsel['il'] ?? null);
+    $son_fiyat = son_fiyat((int) $secili['urun_id']);
+    $fiyat = (float) ($tahmin['fiyat_tl_ton'] ?? $son_fiyat);
 }
 $toplam_da = array_sum(array_map(fn($r) => (float) $r['tutar'], $kalemler));
 ?>
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><title><?= h(UYGULAMA_ADI) ?> · Maliyet</title><link rel="stylesheet" href="../prototip/assets/stil.css"><link rel="stylesheet" href="tam-ekran.css"></head><body><div class="app"><?php yan_menu($k, 'maliyet', $parsel); ?>
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title><?= h(UYGULAMA_ADI) ?> · Maliyet</title>
+<link rel="stylesheet" href="../prototip/assets/stil.css">
+<link rel="stylesheet" href="tam-ekran.css">
+</head>
+<body>
+<div class="app">
+<?php yan_menu($k, 'maliyet', $parsel); ?>
 <div class="main"><?php ust_bar($k, $parsel['ad'] . ': Maliyet ve Kâr'); ?>
 <div class="body"><?php parsel_harita($parsel); ?>
 <?php if (!$secili): ?>
@@ -61,11 +79,7 @@ $toplam_da = array_sum(array_map(fn($r) => (float) $r['tutar'], $kalemler));
       <tr><td>Dönüm başına gider</td><td class="num"><?= tl($toplam_da) ?></td></tr>
       <tr><td>Toplam gider (<?= sayi((float) $secili['alan_da']) ?> dönüm)</td><td class="num"><?= tl($secili['toplam_gider_tl']) ?></td></tr>
       <tr><td>Tahmini gelir</td><td class="num"><?= tl($secili['tahmini_gelir_tl']) ?></td></tr>
-      <?php // Başabaş verimi: dönüm gideri ÷ kg fiyatı (çiftçinin tahmini yoksa son kayıtlı fiyat)
-      $fs = db()->prepare('SELECT COALESCE((SELECT t.fiyat_tl_ton FROM EKIM_TAHMIN t WHERE t.ekim_id = e.ekim_id),
-          (SELECT f.fiyat_tl_ton FROM FIYAT f WHERE f.urun_id = e.urun_id ORDER BY f.tarih DESC, f.fiyat_id DESC LIMIT 1)) FROM EKIM e WHERE e.ekim_id = ?');
-      $fs->execute([$secili['ekim_id']]);
-      $fiyat = (float) $fs->fetchColumn();
+      <?php // Başabaş verimi: dönüm gideri ÷ kg fiyatı
       if ($fiyat > 0 && $toplam_da > 0): ?>
       <tr><td>Başabaş verimi (zarar etmemek için)</td><td class="num"><?= sayi($toplam_da / ($fiyat / 1000), 0) ?> kg/dönüm</td></tr>
       <?php endif; ?>
@@ -81,18 +95,12 @@ $toplam_da = array_sum(array_map(fn($r) => (float) $r['tutar'], $kalemler));
     </table>
     <?php if ($fark !== null): ?><div class="sm" style="margin-top:4px">Gerçekleşen kâr, tahminden <?= tl(abs($fark)) ?> <?= $fark >= 0 ? 'yüksek' : 'düşük' ?>. Tahmin bugünkü kayıtlı verim ve fiyata göredir.</div><?php endif; ?>
     <?php endif; ?>
-    <?php
-      $t = db()->prepare('SELECT * FROM EKIM_TAHMIN WHERE ekim_id = ?'); $t->execute([$secili['ekim_id']]); $t = $t->fetch() ?: [];
-      $v = db()->prepare("SELECT verim_kg_da, il, yil FROM VERIM WHERE urun_id = :u AND il IN (:il, 'Türkiye') ORDER BY il = 'Türkiye', yil DESC LIMIT 1");
-      $v->execute([':u' => $secili['urun_id'], ':il' => (string) ($parsel['il'] ?? '')]); $v = $v->fetch();
-      $f = db()->prepare('SELECT fiyat_tl_ton FROM FIYAT WHERE urun_id = ? ORDER BY tarih DESC, fiyat_id DESC LIMIT 1'); $f->execute([$secili['urun_id']]); $f = $f->fetchColumn();
-    ?>
     <h3 style="margin-top:14px">Kendi tahminim</h3>
     <form method="post" action="tahmin_kaydet.php" class="f">
       <input type="hidden" name="ekim_id" value="<?= (int) $secili['ekim_id'] ?>">
       <div class="g2">
-        <div><label for="tv">Verim (kg/dönüm)</label><input class="in" id="tv" name="verim" inputmode="decimal" style="width:100%" value="<?= h((string) ($t['verim_kg_da'] ?? '')) ?>" placeholder="<?= $v ? h(sayi((float) $v['verim_kg_da'], 0) . ' (' . $v['il'] . ' ' . $v['yil'] . ')') : 'kayıt yok, girin' ?>"></div>
-        <div><label for="tf">Satış fiyatı (TL/ton)</label><input class="in" id="tf" name="fiyat" inputmode="decimal" style="width:100%" value="<?= h((string) ($t['fiyat_tl_ton'] ?? '')) ?>" placeholder="<?= $f ? h(sayi((float) $f, 0) . ' (kayıtlı)') : 'kayıt yok, girin' ?>"></div>
+        <div><label for="tv">Verim (kg/dönüm)</label><input class="in" id="tv" name="verim" inputmode="decimal" style="width:100%" value="<?= h((string) ($tahmin['verim_kg_da'] ?? '')) ?>" placeholder="<?= $bolge_verimi ? h(sayi((float) $bolge_verimi['verim_kg_da'], 0) . ' (' . $bolge_verimi['il'] . ' ' . $bolge_verimi['yil'] . ')') : 'kayıt yok, girin' ?>"></div>
+        <div><label for="tf">Satış fiyatı (TL/ton)</label><input class="in" id="tf" name="fiyat" inputmode="decimal" style="width:100%" value="<?= h((string) ($tahmin['fiyat_tl_ton'] ?? '')) ?>" placeholder="<?= $son_fiyat ? h(sayi((float) $son_fiyat, 0) . ' (kayıtlı)') : 'kayıt yok, girin' ?>"></div>
       </div>
       <button class="btn s" type="submit">Hesapla</button>
       <?php if (($_GET['tahmin'] ?? '') === 'hata'): ?><div class="note e">Pozitif bir sayı girin.</div><?php endif; ?>

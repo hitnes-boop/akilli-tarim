@@ -11,7 +11,17 @@ $tohumlar = db()->query(
 $guvenli = fn(string $u): bool => str_starts_with($u, 'https://');
 
 ?>
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><title><?= h(UYGULAMA_ADI) ?> · Ata Tohumları</title><link rel="stylesheet" href="../prototip/assets/stil.css"><link rel="stylesheet" href="tam-ekran.css"></head><body><div class="app"><?php yan_menu($k, 'tohumlar'); ?>
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title><?= h(UYGULAMA_ADI) ?> · Ata Tohumları</title>
+<link rel="stylesheet" href="../prototip/assets/stil.css">
+<link rel="stylesheet" href="tam-ekran.css">
+</head>
+<body>
+<div class="app">
+<?php yan_menu($k, 'tohumlar'); ?>
 <div class="main"><?php ust_bar($k, 'Ata Tohumları'); ?>
 <div class="body">
   <div class="card"><h2>Ata tohumu kartları</h2>

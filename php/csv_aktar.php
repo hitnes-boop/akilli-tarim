@@ -22,6 +22,77 @@ function csv_sayi(string $v): ?float
     return is_numeric($v) && is_finite((float) $v) ? (float) $v : null;
 }
 
+// Önce günceller; güncellenen satır yoksa ekler. Döner: ['guncellenen'] ya da ['eklenen']
+function csv_guncelle_ya_da_ekle(PDO $pdo, string $guncelle, array $guncelle_deger, string $ekle, array $ekle_deger): array
+{
+    $st = $pdo->prepare($guncelle);
+    $st->execute($guncelle_deger);
+    if ($st->rowCount() > 0) return ['guncellenen'];
+    $pdo->prepare($ekle)->execute($ekle_deger);
+    return ['eklenen'];
+}
+
+// Aşağıdaki üç satır işleyicisi satırı doğrular ve yazar.
+// Döner: ['eklenen'] | ['guncellenen'] | ['reddedilen', neden]
+
+function csv_fiyat_satiri(PDO $pdo, array $s, int $urun_id, int $kaynak_id): array
+{
+    $fiyat = csv_sayi($s['fiyat']);
+    if ($fiyat === null || $fiyat <= 0)  return ['reddedilen', 'fiyat sıfırdan büyük bir sayı olmalı'];
+    if ($s['birim'] !== 'TL/ton')        return ['reddedilen', 'birim TL/ton olmalı'];
+    if (!csv_tarih_gecerli($s['tarih'])) return ['reddedilen', 'tarih YYYY-AA-GG olmalı'];
+
+    // Aynı ürün ve tarih tek satır kalmalı: v_ekim_kar en son tarihli fiyatı bekliyor
+    return csv_guncelle_ya_da_ekle($pdo,
+        'UPDATE FIYAT SET fiyat_tl_ton = ?, kaynak_id = ? WHERE urun_id = ? AND tarih = ?',
+        [$fiyat, $kaynak_id, $urun_id, $s['tarih']],
+        'INSERT INTO FIYAT (urun_id, kaynak_id, fiyat_tl_ton, tarih) VALUES (?, ?, ?, ?)',
+        [$urun_id, $kaynak_id, $fiyat, $s['tarih']]);
+}
+
+function csv_verim_satiri(PDO $pdo, array $s, int $urun_id, int $kaynak_id): array
+{
+    $yil = filter_var($s['yil'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1950, 'max_range' => 2100]]);
+    $verim = csv_sayi($s['verim_kg_da']);
+    if ($s['il'] === '')                return ['reddedilen', 'il boş olamaz'];
+    if ($yil === false)                 return ['reddedilen', 'yıl geçersiz'];
+    if ($verim === null || $verim <= 0) return ['reddedilen', 'verim sıfırdan büyük bir sayı olmalı'];
+
+    return csv_guncelle_ya_da_ekle($pdo,
+        'UPDATE VERIM SET verim_kg_da = ?, kaynak_id = ? WHERE urun_id = ? AND il = ? AND yil = ?',
+        [$verim, $kaynak_id, $urun_id, $s['il'], $yil],
+        'INSERT INTO VERIM (urun_id, kaynak_id, il, yil, verim_kg_da) VALUES (?, ?, ?, ?, ?)',
+        [$urun_id, $kaynak_id, $s['il'], $yil, $verim]);
+}
+
+function csv_gereksinim_satiri(PDO $pdo, array $s, int $urun_id, int $kaynak_id): array
+{
+    $d = [];
+    $hata = null;
+    // pH ve nem: boş olabilir, doluysa 0 ile üst sınır arasında bir sayı
+    foreach (['ph_min' => 14, 'ph_max' => 14, 'nem_min' => 100, 'nem_max' => 100] as $ad => $ust) {
+        $d[$ad] = $s[$ad] === '' ? null : csv_sayi($s[$ad]);
+        if ($s[$ad] !== '' && ($d[$ad] === null || $d[$ad] < 0 || $d[$ad] > $ust)) $hata = "$ad geçersiz";
+    }
+    foreach (['ph', 'nem'] as $ad) {
+        if ($d[$ad . '_min'] !== null && $d[$ad . '_max'] !== null && $d[$ad . '_min'] > $d[$ad . '_max']) {
+            $hata = $ad . '_min, ' . $ad . '_max değerinden büyük';
+        }
+    }
+    // tuz ve fosfor: boş olabilir, doluysa Düşük / Orta / Yüksek
+    foreach (['tuz_max', 'fosfor_min'] as $ad) {
+        $d[$ad] = $s[$ad] === '' ? null : $s[$ad];
+        if ($d[$ad] !== null && !in_array($d[$ad], CSV_SEVIYE, true)) $hata = "$ad Düşük/Orta/Yüksek olmalı";
+    }
+    if ($hata !== null) return ['reddedilen', $hata];
+
+    // Yeni ürün eklenmez (dosyada kategori yok); yalnızca gereksinimler güncellenir
+    $pdo->prepare('UPDATE URUN SET ph_min = ?, ph_max = ?, nem_min = ?, nem_max = ?, tuz_max = ?, fosfor_min = ?, kaynak_id = ?
+                    WHERE urun_id = ?')
+        ->execute([...array_values($d), $kaynak_id, $urun_id]);
+    return ['guncellenen'];
+}
+
 /**
  * Dosya bozuksa (kodlama, başlık) InvalidArgumentException atar ve hiçbir şey yazmaz.
  * Hatalı satırlar tek tek reddedilir. İşlemi (transaction) çağıran yönetir.
@@ -44,6 +115,7 @@ function csv_aktar(PDO $pdo, string $icerik, int $kaynak_id, string $tur): array
         throw new InvalidArgumentException('Başlık satırı farklı. Beklenen: ' . implode(',', $beklenen));
     }
 
+    $satir_isleyici = ['Fiyat' => 'csv_fiyat_satiri', 'Verim' => 'csv_verim_satiri', 'Gereksinim' => 'csv_gereksinim_satiri'][$tur];
     $urunler = $pdo->query('SELECT ad, urun_id FROM URUN')->fetchAll(PDO::FETCH_KEY_PAIR);
     $sonuc = ['eklenen' => 0, 'guncellenen' => 0, 'reddedilen' => []];
     $satir_no = 1;
@@ -51,64 +123,20 @@ function csv_aktar(PDO $pdo, string $icerik, int $kaynak_id, string $tur): array
     while (($alanlar = $oku()) !== false) {
         $satir_no++;
         if ($alanlar === [null]) continue; // boş satır
-        $reddet = function (string $neden) use (&$sonuc, $satir_no): void {
-            $sonuc['reddedilen'][] = "Satır $satir_no: $neden";
-        };
-        if (count($alanlar) !== count($beklenen)) { $reddet('sütun sayısı yanlış'); continue; }
+        if (count($alanlar) !== count($beklenen)) {
+            $sonuc['reddedilen'][] = "Satır $satir_no: sütun sayısı yanlış";
+            continue;
+        }
         $s = array_combine($beklenen, array_map(fn($v) => trim((string) $v), $alanlar));
         $urun_id = $urunler[$s['urun']] ?? null;
-        if ($urun_id === null) { $reddet('bilinmeyen ürün "' . $s['urun'] . '"'); continue; }
-
-        if ($tur === 'Fiyat') {
-            $fiyat = csv_sayi($s['fiyat']);
-            if ($fiyat === null || $fiyat <= 0)   { $reddet('fiyat sıfırdan büyük bir sayı olmalı'); continue; }
-            if ($s['birim'] !== 'TL/ton')         { $reddet('birim TL/ton olmalı'); continue; }
-            if (!csv_tarih_gecerli($s['tarih']))  { $reddet('tarih YYYY-AA-GG olmalı'); continue; }
-
-            // Aynı ürün ve tarih tek satır kalmalı: v_ekim_kar en son tarihli fiyatı bekliyor
-            $st = $pdo->prepare('UPDATE FIYAT SET fiyat_tl_ton = ?, kaynak_id = ? WHERE urun_id = ? AND tarih = ?');
-            $st->execute([$fiyat, $kaynak_id, $urun_id, $s['tarih']]);
-            if ($st->rowCount() > 0) { $sonuc['guncellenen']++; continue; }
-            $pdo->prepare('INSERT INTO FIYAT (urun_id, kaynak_id, fiyat_tl_ton, tarih) VALUES (?, ?, ?, ?)')
-                ->execute([$urun_id, $kaynak_id, $fiyat, $s['tarih']]);
-            $sonuc['eklenen']++;
-        } elseif ($tur === 'Verim') {
-            $yil = filter_var($s['yil'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1950, 'max_range' => 2100]]);
-            $verim = csv_sayi($s['verim_kg_da']);
-            if ($s['il'] === '')                  { $reddet('il boş olamaz'); continue; }
-            if ($yil === false)                   { $reddet('yıl geçersiz'); continue; }
-            if ($verim === null || $verim <= 0)   { $reddet('verim sıfırdan büyük bir sayı olmalı'); continue; }
-
-            $st = $pdo->prepare('UPDATE VERIM SET verim_kg_da = ?, kaynak_id = ? WHERE urun_id = ? AND il = ? AND yil = ?');
-            $st->execute([$verim, $kaynak_id, $urun_id, $s['il'], $yil]);
-            if ($st->rowCount() > 0) { $sonuc['guncellenen']++; continue; }
-            $pdo->prepare('INSERT INTO VERIM (urun_id, kaynak_id, il, yil, verim_kg_da) VALUES (?, ?, ?, ?, ?)')
-                ->execute([$urun_id, $kaynak_id, $s['il'], $yil, $verim]);
-            $sonuc['eklenen']++;
-        } else {
-            $d = [];
-            $hata = null;
-            foreach (['ph_min' => 14, 'ph_max' => 14, 'nem_min' => 100, 'nem_max' => 100] as $ad => $ust) {
-                $d[$ad] = $s[$ad] === '' ? null : csv_sayi($s[$ad]);
-                if ($s[$ad] !== '' && ($d[$ad] === null || $d[$ad] < 0 || $d[$ad] > $ust)) $hata = "$ad geçersiz";
-            }
-            foreach (['ph', 'nem'] as $ad) {
-                if ($d[$ad . '_min'] !== null && $d[$ad . '_max'] !== null && $d[$ad . '_min'] > $d[$ad . '_max']) {
-                    $hata = $ad . '_min, ' . $ad . '_max değerinden büyük';
-                }
-            }
-            foreach (['tuz_max', 'fosfor_min'] as $ad) {
-                $d[$ad] = $s[$ad] === '' ? null : $s[$ad];
-                if ($d[$ad] !== null && !in_array($d[$ad], CSV_SEVIYE, true)) $hata = "$ad Düşük/Orta/Yüksek olmalı";
-            }
-            if ($hata !== null) { $reddet($hata); continue; }
-
-            // Yeni ürün eklenmez (dosyada kategori yok); yalnızca gereksinimler güncellenir
-            $pdo->prepare('UPDATE URUN SET ph_min = ?, ph_max = ?, nem_min = ?, nem_max = ?, tuz_max = ?, fosfor_min = ?, kaynak_id = ?
-                            WHERE urun_id = ?')
-                ->execute([...array_values($d), $kaynak_id, $urun_id]);
-            $sonuc['guncellenen']++;
+        if ($urun_id === null) {
+            $sonuc['reddedilen'][] = "Satır $satir_no: bilinmeyen ürün \"" . $s['urun'] . '"';
+            continue;
         }
+
+        [$durum, $neden] = $satir_isleyici($pdo, $s, $urun_id, $kaynak_id) + [1 => null];
+        if ($durum === 'reddedilen') $sonuc['reddedilen'][] = "Satır $satir_no: $neden";
+        else $sonuc[$durum]++;
     }
     fclose($akis);
     return $sonuc;

@@ -1,0 +1,8 @@
+# Akıllı Tarım: Apache (WAMP) ayarları
+Options -Indexes
+DirectoryIndex index.php
+
+# Dosya değişince sayfa yenilenince hemen görünsün (PHP önbelleği her istekte denetlenir)
+<IfModule mod_php.c>
+    php_value opcache.revalidate_freq 0
+</IfModule>

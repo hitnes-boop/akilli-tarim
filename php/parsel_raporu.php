@@ -25,12 +25,20 @@ $kaynaklar = db()->query("SELECT ad, url FROM KAYNAK WHERE tur IN ('Fiyat','Veri
 $hucre = fn($v): string => $v === null ? '—' : sayi((float) $v, 0);
 $konum = trim(($parsel['il'] ?? '') . ' / ' . ($parsel['ilce'] ?? ''), ' /');
 ?>
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Parsel raporu · <?= h($parsel['ad']) ?></title><link rel="stylesheet" href="../prototip/assets/stil.css"><link rel="stylesheet" href="tam-ekran.css">
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Parsel raporu · <?= h($parsel['ad']) ?></title>
+<link rel="stylesheet" href="../prototip/assets/stil.css">
+<link rel="stylesheet" href="tam-ekran.css">
 <style>
   html, body { height: auto; overflow: auto }
   .rapor { max-width: 820px; margin: 16px auto; padding: 0 12px; display: grid; gap: 10px }
   @media print { .yazdirma-disi { display: none !important } body { background: #fff } .card { break-inside: avoid } }
-</style></head><body><div class="rapor">
+</style>
+</head>
+<body><div class="rapor">
   <div class="yazdirma-disi"><a class="btn s g" href="raporlar.php?id=<?= $pid ?>">← Raporlar</a>
     <button class="btn s" type="button" onclick="window.print()" style="cursor:pointer">Yazdır / PDF kaydet</button></div>
 

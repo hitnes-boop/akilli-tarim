@@ -22,8 +22,18 @@ $secenek = fn(int $deger, string $etiket, ?int $secili): string =>
     '<option value="' . $deger . '"' . ($deger === $secili ? ' selected' : '') . '>' . h($etiket) . '</option>';
 $hucre = fn($v): string => $v === null ? '—' : sayi((float) $v, 0);
 ?>
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><title><?= h(UYGULAMA_ADI) ?> · Raporlar</title><link rel="stylesheet" href="../prototip/assets/stil.css"><link rel="stylesheet" href="tam-ekran.css">
-<style>@media print { .side, .top form, .yazdirma-disi { display: none !important } body { background: #fff } }</style></head><body><div class="app"><?php yan_menu($k, 'raporlar', $parsel); ?>
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title><?= h(UYGULAMA_ADI) ?> · Raporlar</title>
+<link rel="stylesheet" href="../prototip/assets/stil.css">
+<link rel="stylesheet" href="tam-ekran.css">
+<style>@media print { .side, .top form, .yazdirma-disi { display: none !important } body { background: #fff } }</style>
+</head>
+<body>
+<div class="app">
+<?php yan_menu($k, 'raporlar', $parsel); ?>
 <div class="main"><?php ust_bar($k, 'Raporlar'); ?>
 <div class="body">
   <div class="card yazdirma-disi"><h2>Parsel raporu</h2>

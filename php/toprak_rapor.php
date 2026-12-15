@@ -44,6 +44,42 @@ function rapor_tarih(string $v): ?string
     return null;
 }
 
+// Parametre adından hangi ölçüm alanı olduğunu bulur; tanınmazsa null
+function rapor_alan_adi(string $s): ?string
+{
+    return match (true) {
+        str_contains($s, 'tarih')                                   => 'olcum_tarihi',
+        str_contains($s, 'doygunluk'), str_contains($s, 'saturasyon') => 'doygunluk',
+        (bool) preg_match('/^ph\b/', $s)                            => 'ph',
+        str_contains($s, 'tuz'), (bool) preg_match('/^ec\b/', $s)   => 'tuz',
+        str_contains($s, 'fosfor'), str_contains($s, 'p2o5')        => 'fosfor',
+        (bool) preg_match('/^nem\b/', $s)                           => 'nem',
+        default                                                     => null,
+    };
+}
+
+// Tuz ya da fosfor değerini Düşük / Orta / Yüksek düzeyine çevirir.
+// Döner: [düzey, null] ya da birim yanlışsa [null, hata metni]
+function rapor_duzey(string $alan, float $x, string $birim): array
+{
+    if ($alan === 'tuz') {
+        if ($birim === '%' && $x <= 100) {
+            $tur = 'tuz_yuzde';
+        } elseif (in_array($birim, ['ds/m', 'ds.m-1', 'dsm-1', 'ms/cm', 'ms.cm-1', 'mscm-1'], true)) {
+            $tur = 'tuz_ec';
+        } else {
+            return [null, 'tuz birimi % ya da dS/m (mS/cm) olmalı.'];
+        }
+    } else {
+        if ($birim !== 'kg/da') return [null, 'fosfor P2O5 olarak kg/da biriminde olmalı.'];
+        $tur = 'fosfor';
+    }
+    [$dusuk, $orta] = RAPOR_SINIR[$tur];
+    // Tuzda sınır değer alt sınıfta, fosforda 6 "Orta" sınıfında sayılır
+    $alt = $alan === 'fosfor' ? $x < $dusuk : $x <= $dusuk;
+    return [$alt ? 'Düşük' : ($x <= $orta ? 'Orta' : 'Yüksek'), null];
+}
+
 /**
  * @return array{olcum:array, satirlar:array<array{string,string,string}>, hatalar:string[]}
  *         hatalar boş değilse dosya kaydedilmemelidir. satirlar: [parametre, dosyadaki değer, yapılan işlem]
@@ -83,15 +119,7 @@ function toprak_raporu_oku(string $icerik): array
 
         $s = rapor_sade($ad);
         $b = str_replace(' ', '', rapor_sade($birim));
-        $alan = match (true) {
-            str_contains($s, 'tarih')                                   => 'olcum_tarihi',
-            str_contains($s, 'doygunluk'), str_contains($s, 'saturasyon') => 'doygunluk',
-            (bool) preg_match('/^ph\b/', $s)                            => 'ph',
-            str_contains($s, 'tuz'), (bool) preg_match('/^ec\b/', $s)   => 'tuz',
-            str_contains($s, 'fosfor'), str_contains($s, 'p2o5')        => 'fosfor',
-            (bool) preg_match('/^nem\b/', $s)                           => 'nem',
-            default                                                     => null,
-        };
+        $alan = rapor_alan_adi($s);
         $gosterim = trim($deger . ' ' . $birim);
 
         if ($alan === null || $alan === 'doygunluk') {
@@ -123,23 +151,11 @@ function toprak_raporu_oku(string $icerik): array
             continue;
         }
 
-        if ($alan === 'tuz') {
-            if ($b === '%' && $x <= 100) {
-                $tur = 'tuz_yuzde';
-            } elseif (in_array($b, ['ds/m', 'ds.m-1', 'dsm-1', 'ms/cm', 'ms.cm-1', 'mscm-1'], true)) {
-                $tur = 'tuz_ec';
-            } else {
-                $hatalar[] = "Satır $no: tuz birimi % ya da dS/m (mS/cm) olmalı."; continue;
-            }
-            [$dusuk, $orta] = RAPOR_SINIR[$tur];
-        } else {
-            if ($b !== 'kg/da') { $hatalar[] = "Satır $no: fosfor P2O5 olarak kg/da biriminde olmalı."; continue; }
-            [$dusuk, $orta] = RAPOR_SINIR['fosfor'];
-        }
-        // Tuzda sınır değer alt sınıfta, fosforda 6 "Orta" sınıfında sayılır
-        $alt = $alan === 'fosfor' ? $x < $dusuk : $x <= $dusuk;
-        $olcum[$alan] = $alt ? 'Düşük' : ($x <= $orta ? 'Orta' : 'Yüksek');
-        $satirlar[] = [$ad, $gosterim, ($alan === 'tuz' ? 'Tuz: ' : 'Fosfor: ') . $olcum[$alan]];
+        // tuz ya da fosfor: birim denetlenir, değer Düşük / Orta / Yüksek düzeyine çevrilir
+        [$duzey, $birim_hatasi] = rapor_duzey($alan, $x, $b);
+        if ($birim_hatasi !== null) { $hatalar[] = "Satır $no: $birim_hatasi"; continue; }
+        $olcum[$alan] = $duzey;
+        $satirlar[] = [$ad, $gosterim, ($alan === 'tuz' ? 'Tuz: ' : 'Fosfor: ') . $duzey];
     }
 
     if (!$hatalar) {

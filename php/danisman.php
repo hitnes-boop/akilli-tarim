@@ -52,7 +52,17 @@ if ($secili !== null) {
 $tl = fn($v): string => sayi($v === null ? null : (float) $v, 0);
 $konum = fn(array $p): string => trim(($p['il'] ?? '') . ' / ' . ($p['ilce'] ?? ''), ' /');
 ?>
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><title><?= h(UYGULAMA_ADI) ?> · Danışman Paneli</title><link rel="stylesheet" href="../prototip/assets/stil.css"><link rel="stylesheet" href="tam-ekran.css"></head><body><div class="app"><?php yan_menu($k, 'danisman'); ?>
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title><?= h(UYGULAMA_ADI) ?> · Danışman Paneli</title>
+<link rel="stylesheet" href="../prototip/assets/stil.css">
+<link rel="stylesheet" href="tam-ekran.css">
+</head>
+<body>
+<div class="app">
+<?php yan_menu($k, 'danisman'); ?>
 <div class="main"><?php ust_bar($k, 'Danışman Paneli'); ?>
 <div class="body"><div class="row" style="grid-template-columns:.85fr 1.6fr;align-items:start">
 

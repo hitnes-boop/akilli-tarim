@@ -28,7 +28,7 @@ function soilgrids_ayristir(array $j): array
 // Döner: ph, kil, kum, silt, soc ve 'kaynak' => 'canli'|'onbellek'|'yok'|'bos', 'zaman'
 function soilgrids_toprak(array $parsel, int $deneme = 2, int $zamanasimi = 10): array
 {
-    $kid = (int) db()->query("SELECT kaynak_id FROM KAYNAK WHERE tur = 'Toprak' ORDER BY kaynak_id LIMIT 1")->fetchColumn();
+    $kid = kaynak_id('Toprak');
     $bos = ['ph' => null, 'kil' => null, 'kum' => null, 'silt' => null, 'soc' => null, 'zaman' => null];
     $m = parsel_merkezi((string) $parsel['sinir_geojson']);
     $ham = false;
@@ -60,7 +60,7 @@ function soilgrids_toprak(array $parsel, int $deneme = 2, int $zamanasimi = 10):
 // Yalnızca önbellekteki son başarılı sonuç (ağ çağrısı yapmaz)
 function soilgrids_onbellek(int $pid): ?array
 {
-    $kid = (int) db()->query("SELECT kaynak_id FROM KAYNAK WHERE tur = 'Toprak' ORDER BY kaynak_id LIMIT 1")->fetchColumn();
+    $kid = kaynak_id('Toprak');
     $st = db()->prepare('SELECT ham_json, cekilme_zamani FROM ONBELLEK WHERE kaynak_id = ? AND parsel_id = ? AND anahtar = ?');
     $st->execute([$kid, $pid, TOPRAK_ANAHTAR]);
     $r = $st->fetch();
@@ -91,6 +91,6 @@ function toprak_bunye(?float $kil, ?float $kum, ?float $silt): ?string
     if ($silt >= 80 && $kil < 12) return 'Silt';
     if ($silt >= 50 && ($kil >= 12 || $silt < 80)) return 'Siltli tın';
     if ($kil >= 7 && $kil < 20 && $kum > 52) return 'Kumlu tın';
-    if ($silt < 50 && $kil < 7 && $silt < 50 && $kum > 52) return $kum >= 85 ? 'Kum' : 'Tınlı kum';
+    if ($silt < 50 && $kil < 7 && $kum > 52) return $kum >= 85 ? 'Kum' : 'Tınlı kum';
     return 'Tın';
 }

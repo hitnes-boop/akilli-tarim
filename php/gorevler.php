@@ -37,7 +37,17 @@ $dugme = fn(int $gid, string $islem, string $etiket): string =>
     '<form method="post" action="gorevler.php?id=' . $pid . '" style="display:inline"><input type="hidden" name="gorev_id" value="' . $gid . '">'
     . '<button class="btn s g" name="islem" value="' . $islem . '">' . $etiket . '</button></form> ';
 ?>
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><title><?= h(UYGULAMA_ADI) ?> · İş Takvimi</title><link rel="stylesheet" href="../prototip/assets/stil.css"><link rel="stylesheet" href="tam-ekran.css"></head><body><div class="app"><?php yan_menu($k, 'gorevler', $parsel); ?>
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title><?= h(UYGULAMA_ADI) ?> · İş Takvimi</title>
+<link rel="stylesheet" href="../prototip/assets/stil.css">
+<link rel="stylesheet" href="tam-ekran.css">
+</head>
+<body>
+<div class="app">
+<?php yan_menu($k, 'gorevler', $parsel); ?>
 <div class="main"><?php ust_bar($k, $parsel['ad'] . ': İş Takvimi'); ?>
 <div class="body">
   <div class="card"><h2>Yeni iş</h2>

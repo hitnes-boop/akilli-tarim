@@ -24,7 +24,17 @@ $tohumlar = db()->query(
 $sonuc = $_SESSION['csv_sonuc'] ?? null;
 unset($_SESSION['csv_sonuc']); // yükleme sonucu bir kez gösterilir
 ?>
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><title><?= h(UYGULAMA_ADI) ?> · Veri Kaynakları</title><link rel="stylesheet" href="../prototip/assets/stil.css"><link rel="stylesheet" href="tam-ekran.css"></head><body><div class="app"><?php yan_menu($k, 'kaynaklar'); ?>
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title><?= h(UYGULAMA_ADI) ?> · Veri Kaynakları</title>
+<link rel="stylesheet" href="../prototip/assets/stil.css">
+<link rel="stylesheet" href="tam-ekran.css">
+</head>
+<body>
+<div class="app">
+<?php yan_menu($k, 'kaynaklar'); ?>
 <div class="main"><?php ust_bar($k, 'Veriler Nereden Geliyor?'); ?>
 <div class="body">
 

@@ -29,18 +29,20 @@ const HASAT_HATALARI = [
 $hasat_bekleyen = array_values(array_filter($ekimler, fn($e) => $e['durum'] === 'Ekildi'));
 
 // Münavebe: art arda iki sezonda aynı kategoride ürün varsa uyar (iptal edilenler sayılmaz)
-$munavebe = null;
-foreach ($ekimler as $a) {
-    foreach ($ekimler as $b) {
-        if ($a['durum'] !== 'İptal' && $b['durum'] !== 'İptal'
-            && (int) $b['sezon_yil'] === (int) $a['sezon_yil'] - 1 && $a['kategori'] === $b['kategori']) {
-            $munavebe = $b['sezon_yil'] . ' ' . $b['urun'] . ' → ' . $a['sezon_yil'] . ' ' . $a['urun'] . ' (ikisi de ' . $a['kategori'] . ')';
-            break 2;
-        }
-    }
-}
+$m = munavebe_cifti($pid);
+$munavebe = $m ? ($m['sezon_yil'] - 1) . ' ' . $m['onceki'] . ' → ' . $m['sezon_yil'] . ' ' . $m['urun'] . ' (ikisi de ' . $m['kategori'] . ')' : null;
 ?>
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><title><?= h(UYGULAMA_ADI) ?> · Ekim</title><link rel="stylesheet" href="../prototip/assets/stil.css"><link rel="stylesheet" href="tam-ekran.css"></head><body><div class="app"><?php yan_menu($k, 'ekim', $parsel); ?>
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title><?= h(UYGULAMA_ADI) ?> · Ekim</title>
+<link rel="stylesheet" href="../prototip/assets/stil.css">
+<link rel="stylesheet" href="tam-ekran.css">
+</head>
+<body>
+<div class="app">
+<?php yan_menu($k, 'ekim', $parsel); ?>
 <div class="main"><?php ust_bar($k, $parsel['ad'] . ': Ekim ve Hasat'); ?>
 <div class="body"><?php parsel_harita($parsel); ?>
 <div class="row" style="grid-template-columns:1fr 1.5fr">

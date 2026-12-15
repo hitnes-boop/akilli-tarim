@@ -157,6 +157,7 @@ function rapor_yukleme(int $pid): void
         echo '<form method="post" action="toprak_yukle.php">' . $gizli . '<input type="hidden" name="islem" value="' . $islem . '">'
            . '<button class="' . $sinif . '" type="submit" style="cursor:pointer">' . $etiket . '</button></form>';
     }
+    
     echo '</div>';
 }
 

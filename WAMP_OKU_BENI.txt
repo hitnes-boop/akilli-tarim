@@ -1,0 +1,73 @@
+AKILLI TARIM: WAMP ILE CALISTIRMA
+=================================
+
+Bu klasörü WAMP'ın "www" klasörüne koyunca site kendiliğinden çalışır.
+PowerShell, komut satırı ya da "php -S" gerekmez.
+
+KURULUM (bir kez, 3 adım)
+-------------------------
+1. Bu "akilli-tarim" klasörünü şuraya kopyalayın:
+       C:\wamp64\www\akilli-tarim
+   (Klasörün içinde php, veritabani, prototip gibi klasörler doğrudan görünmeli.)
+
+2. WAMP'ı başlatın. Sağ alttaki WAMP simgesi YEŞİL olunca hazırdır.
+   (Turuncuysa bir servis kalkmamıştır; Apache portu 80'i başka bir program kullanıyor olabilir.)
+
+3. Tarayıcıya şunu yazın:
+       http://localhost/akilli-tarim/
+   Giriş sayfası açılır.
+
+GIRIS HESAPLARI (parola hepsinde 1234)
+--------------------------------------
+   mehmet@ornek.com            Çiftçi
+   ali@ornek.com               Çiftçi
+   zeynep.danisman@ornek.com   Danışman
+   admin@ornek.com             Yönetici
+
+KOD DEGISTIRINCE
+----------------
+Dosyayı kaydedin, tarayıcıda F5 ya da Ctrl+F5 basın. Değişiklik hemen görünür.
+(.htaccess dosyası PHP önbelleğini her istekte denetleyecek şekilde ayarlıdır.)
+Sunucuyu yeniden başlatmak gerekmez.
+
+SORUN VARSA ONCE BU SAYFAYA BAKIN
+---------------------------------
+   http://localhost/akilli-tarim/php/wamp_kontrol.php
+Eksik eklentiyi ve nasıl düzeltileceğini yazar. Her şey yeşil olunca bu dosyayı silebilirsiniz.
+
+Sık karşılaşılanlar:
+ - "Not Found" ya da 404       : klasör adı "akilli-tarim" olmalı ve doğrudan www içinde durmalı.
+ - Boş beyaz sayfa             : WAMP simgesi > Apache > Apache hata günlüğü dosyasına bakın.
+ - "pdo_sqlite kapalı"         : WAMP simgesi > PHP > PHP uzantıları > pdo_sqlite işaretleyin.
+ - 403 Forbidden               : veritabani, python, testler klasörleri bilerek tarayıcıya kapalıdır.
+ - Uydu verisini güncelle      : Python kurulu ve "pip install -r python\requirements.txt" yapılmış olmalı.
+                                 WAMP Python'u PATH'te olmasa da kendisi arar (denendi). Yine de bulamazsa
+                                 Windows ortam değişkeni PYTHON'a python.exe'nin tam yolunu yazın.
+                                 İşlem yaklaşık 30-60 saniye sürer; bu sırada düğme "işleniyor" yazar.
+
+DEMO VERISINI ESKI HALINE DONDURMAK
+-----------------------------------
+veritabani\demo_temiz.db dosyasının bir kopyasını alıp adını akilli_tarim_v1.db yapın
+(var olan akilli_tarim_v1.db dosyasının yerine koyun).
+Bu hazır veritabanında 15 Aralık 2026'da çekilmiş gerçek hava, iklim ve toprak verisi vardır;
+sunumdan önce internet açıkken "Havayı güncelle" düğmesiyle yenileyebilirsiniz.
+
+GUVENLIK
+--------
+Bu paket .htaccess ile veritabanı dosyasını, betikleri ve testleri tarayıcıdan indirilmeye karşı korur.
+(PHP'nin kendi "php -S" sunucusu .htaccess kullanmaz; WAMP/Apache ile bu koruma çalışır.)
+
+YAPAY ZEKA (ISTEGE BAGLI)
+-------------------------
+Verim tahmini için php\yz_anahtar.ornek.php dosyasını php\yz_anahtar.php adıyla kopyalayıp
+anahtarınızı yazın. Anahtar yoksa düğme kapalı kalır, site yine çalışır.
+php\yz_anahtar.php dosyasını başkalarına vermeyin. (Anahtar ortam değişkeni GEMINI_API_KEY ile de verilebilir.)
+
+TESTLER
+-------
+ PHP testleri (kök klasörden):
+     php testler\parsel_testi.php   php testler\toprak_testi.php   php testler\toprak_dosya_testi.php
+     php testler\m4_testi.php       php testler\yz_testi.php
+ Uçtan uca test (WAMP açıkken, Python ile):
+     python testler\uctan_uca_testi.py http://localhost/akilli-tarim
+ Uçtan uca test kendi açtığı parseli sonunda siler.

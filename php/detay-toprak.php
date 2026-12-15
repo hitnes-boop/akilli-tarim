@@ -7,7 +7,17 @@ require_once __DIR__ . '/oneri.php';
 $k = rol_gerekli('Çiftçi');
 $parsel = parsel_sec($k);
 ?>
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Akıllı Tarım · Toprak ve Öneri</title><link rel="stylesheet" href="../prototip/assets/stil.css"><link rel="stylesheet" href="tam-ekran.css"></head><body class=""><div class="app"><?php yan_menu($k, 'detay-toprak', $parsel); ?>
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Akıllı Tarım · Toprak ve Öneri</title>
+<link rel="stylesheet" href="../prototip/assets/stil.css">
+<link rel="stylesheet" href="tam-ekran.css">
+</head>
+<body class="">
+<div class="app">
+<?php yan_menu($k, 'detay-toprak', $parsel); ?>
 <div class="main"><?php ust_bar($k, $parsel['ad'] . ': Toprak ve Öneri'); ?>
 <div class="body"><?php parsel_harita($parsel); ?><div class="card" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
   <form method="post" action="toprak_servisi.php"><input type="hidden" name="parsel_id" value="<?= (int) $parsel['parsel_id'] ?>">
@@ -18,7 +28,7 @@ $parsel = parsel_sec($k);
   <?php elseif ($sv === 'onbellek'): ?><div class="note w">SoilGrids şu an yanıt vermiyor; bu parselin son SoilGrids değeri olan pH <?= h($ph) ?> tahmin olarak kaydedildi.</div>
   <?php elseif ($sv === 'lab'): ?><div class="note w">SoilGrids tahmini pH <?= h($ph) ?>. Laboratuvar ölçümünüz olduğu için kaydedilmedi.</div>
   <?php elseif ($sv === 'bos'): ?><div class="note w">Bu konum için SoilGrids tahmini yok.</div>
-  <?php elseif (strncmp($sv, 'hata', 4) === 0): ?><div class="note e">SoilGrids şu an hizmet vermiyor<?= preg_match('/^hata(\d{3})$/', $sv, $mk) ? ' (hata kodu ' . $mk[1] . ')' : '' ?>. Bu dış servisin geçici sorunudur; bir süre sonra tekrar deneyin veya pH değerini aşağıdaki formdan elle girin.</div><?php endif; ?>
+  <?php elseif ($sv === 'hata'): ?><div class="note e">SoilGrids şu an hizmet vermiyor. Bu dış servisin geçici sorunudur; bir süre sonra tekrar deneyin veya pH değerini aşağıdaki formdan elle girin.</div><?php endif; ?>
 </div>
 <?php toprak_kartlari($parsel); oneri_karti($parsel); ?>
 </div></div></div>

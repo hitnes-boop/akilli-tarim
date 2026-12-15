@@ -65,6 +65,7 @@ function yan_menu(array $k, string $aktif, ?array $parsel = null): void
     } else {
         echo '<a href="panel.php" class="' . $on($aktif === 'panel') . '"><b>Ana Sayfa</b><small>Bugün yapılacaklar</small></a>';
         echo '<a href="parsel-ciz.php" class="' . $on($aktif === 'parsel-ciz') . '"><b>+ Yeni Tarla Ekle</b><small>Haritada çiz</small></a>';
+        
 
         $liste = parsel_listesi($k);
         echo '<div class="sec">TARLALARIM (' . count($liste) . ')</div>';

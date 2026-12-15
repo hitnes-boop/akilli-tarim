@@ -1,0 +1,4 @@
+# Gizli ya da ayar dosyaları tarayıcıdan açılamaz
+<FilesMatch "^(yz_anahtar(\.ornek)?\.php|php\.ini)$">
+    Require all denied
+</FilesMatch>

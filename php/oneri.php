@@ -200,7 +200,7 @@ function oneri_karti(array $parsel): void
            . '<td>' . $g . '</td><td>' . $yzh . '</td><td class="sm">' . h(implode('; ', $s['not'])) . '</td></tr>';
     }
     echo '</table><div class="sm" style="margin-top:8px">Bu parselde ekilmemiş ürünler için verim, fiyat, gelir ve kâr/zarar gösterilmez; çünkü parselin gerçek verisi yoktur. '
-       . '"Tahmini model": Türkiye ortalama veriminin, parselin iklim ve toprak uygunluğuyla küçültülmüş aralığıdır; yapay zekâ değildir. Yapay zekâ tahmini (Claude) etkinse onun aralığı gösterilir. İkisi de yaklaşık değerdir, garanti değildir. '
+       . '"Tahmini model": Türkiye ortalama veriminin, parselin iklim ve toprak uygunluğuyla küçültülmüş aralığıdır; yapay zekâ değildir. Yapay zekâ tahmini (Gemini) etkinse onun aralığı gösterilir. İkisi de yaklaşık değerdir, garanti değildir. '
        . 'Uygunluk puanı Open-Meteo iklim verisi ve FAO ECOCROP isteklerine dayanır.</div>';
     echo '<script>(function(){var d=document.getElementById("yz-dugme"),n=document.getElementById("yz-not");d.onclick=function(){d.disabled=true;n.textContent="Yapay zekâ tahmini hazırlanıyor (yarım dakika sürebilir)…";'
        . 'var f=new URLSearchParams({parsel_id:"' . $pid . '",sulama:"' . ($sulu ? '1' : '0') . '"});'

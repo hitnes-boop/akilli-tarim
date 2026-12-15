@@ -1,15 +1,14 @@
 <?php
-// Yapay zekâ (Gemini ya da Claude API) ile parsel için ürün verim tahmini. Fiyat ve kâr/zarar üretmez.
+// Yapay zekâ (Google Gemini API) ile parsel için ürün verim tahmini. Fiyat ve kâr/zarar üretmez.
 declare(strict_types=1);
 require_once __DIR__ . '/oneri.php';
 
-const YZ_MODEL = 'claude-sonnet-5-5';       // anahtar sk-ant- ile başlıyorsa Claude kullanılır
-const GEMINI_MODEL = 'gemini-3.5-flash-lite'; // diğer anahtarlar Google Gemini sayılır
+const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
-// API anahtarı: ortam değişkeni ANTHROPIC_API_KEY / GEMINI_API_KEY ya da php/yz_anahtar.php (depoya girmez, bkz. yz_anahtar.ornek.php)
+// API anahtarı: ortam değişkeni GEMINI_API_KEY ya da php/yz_anahtar.php (depoya girmez, bkz. yz_anahtar.ornek.php)
 function yz_anahtar(): ?string
 {
-    $k = getenv('ANTHROPIC_API_KEY') ?: (getenv('GEMINI_API_KEY') ?: '');
+    $k = getenv('GEMINI_API_KEY') ?: '';
     if ($k === '' && is_file(__DIR__ . '/yz_anahtar.php')) $k = (string) (include __DIR__ . '/yz_anahtar.php');
     return trim($k) !== '' ? trim($k) : null;
 }
@@ -60,24 +59,16 @@ function yz_tahmin_uret(array $parsel, bool $sulu): array
            . json_encode($baglam, JSON_UNESCAPED_UNICODE);
 
     $sistem = 'Sen Türkiye tarımını bilen bir ziraat mühendisisin. Kısa, temkinli ve gerçekçi tahmin yaparsın; emin olmadığında güveni düşük işaretlersin.';
-    $gemini = !str_starts_with($anahtar, 'sk-ant-');   // Gemini ya da Claude
-    if ($gemini) {
-        $adres = 'https://generativelanguage.googleapis.com/v1beta/models/' . GEMINI_MODEL . ':generateContent';
-        $baslik = "content-type: application/json\r\nx-goog-api-key: $anahtar\r\n";
-        $govde = json_encode(['systemInstruction' => ['parts' => [['text' => $sistem]]],
-            'contents' => [['role' => 'user', 'parts' => [['text' => $istek]]]],
-            'generationConfig' => ['maxOutputTokens' => 6000, 'responseMimeType' => 'application/json']], JSON_UNESCAPED_UNICODE);
-    } else {
-        $adres = 'https://api.anthropic.com/v1/messages';
-        $baslik = "content-type: application/json\r\nx-api-key: $anahtar\r\nanthropic-version: 2023-06-01\r\n";
-        $govde = json_encode(['model' => YZ_MODEL, 'max_tokens' => 3000, 'system' => $sistem,
-            'messages' => [['role' => 'user', 'content' => $istek]]], JSON_UNESCAPED_UNICODE);
-    }
+    $adres = 'https://generativelanguage.googleapis.com/v1beta/models/' . GEMINI_MODEL . ':generateContent';
+    $baslik = "content-type: application/json\r\nx-goog-api-key: $anahtar\r\n";
+    $govde = json_encode(['systemInstruction' => ['parts' => [['text' => $sistem]]],
+        'contents' => [['role' => 'user', 'parts' => [['text' => $istek]]]],
+        'generationConfig' => ['maxOutputTokens' => 6000, 'responseMimeType' => 'application/json']], JSON_UNESCAPED_UNICODE);
     $ham = @file_get_contents($adres, false, stream_context_create(['http' => [
         'method' => 'POST', 'timeout' => 40, 'ignore_errors' => true, 'content' => $govde, 'header' => $baslik]]));
     if ($ham === false) return ['ok' => false, 'hata' => 'Yapay zekâ servisine ulaşılamadı.'];
     $j = json_decode($ham, true);
-    $metin = $gemini ? ($j['candidates'][0]['content']['parts'][0]['text'] ?? null) : ($j['content'][0]['text'] ?? null);
+    $metin = $j['candidates'][0]['content']['parts'][0]['text'] ?? null;
     if (!$metin) return ['ok' => false, 'hata' => 'Yapay zekâ yanıt vermedi' . (isset($j['error']['message']) ? ': ' . $j['error']['message'] : '.')];
     $a = strpos($metin, '{'); $b = strrpos($metin, '}');
     $d = $a !== false && $b !== false ? json_decode(substr($metin, $a, $b - $a + 1), true) : null;

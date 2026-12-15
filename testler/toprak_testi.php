@@ -3,11 +3,15 @@
 // Çalıştırma (proje kök klasöründen): php testler/toprak_testi.php
 // Testler bir işlem içinde çalışır ve sonunda geri alınır, veritabanı değişmez.
 declare(strict_types=1);
-require_once DIR . '/../php/db.php';
+require_once __DIR__ . '/../php/db.php';
 
 $pdo = db();
 $pdo->beginTransaction();
 $basarisiz = 0;
+// Test kendi parselini açar; veritabanında kayıtlı tarla olması gerekmez (sonda geri alınır)
+$pdo->exec("INSERT INTO PARSEL (kullanici_id, ad, alan_da, sinir_geojson)
+    SELECT kullanici_id, 'Test parseli (geçici)', 1, '{}' FROM KULLANICI WHERE rol = 'Çiftçi' LIMIT 1");
+$parsel = (int) $pdo->lastInsertId();
 
 function dene(PDO $pdo, string $ad, array $olcum, bool $reddedilmeli): void
 {
@@ -16,7 +20,7 @@ function dene(PDO $pdo, string $ad, array $olcum, bool $reddedilmeli): void
     try {
         $st = $pdo->prepare(
             'INSERT INTO TOPRAK_OLCUM (parsel_id, yontem, ph, nem, tuz, fosfor, olcum_tarihi)
-             VALUES (1, :y, :ph, :nem, :tuz, :fos, :t)'
+             VALUES (' . (int) $GLOBALS['parsel'] . ', :y, :ph, :nem, :tuz, :fos, :t)'
         );
         $st->execute($olcum);
     } catch (PDOException) {

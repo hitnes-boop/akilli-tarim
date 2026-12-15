@@ -2,6 +2,7 @@
 // NDVI (uydu) ve toprak kartları: NDVI_OLCUM, TOPRAK_OLCUM, URUN tablolarından beslenir
 declare(strict_types=1);
 require_once __DIR__ . '/yerlesim.php';
+require_once __DIR__ . '/toprak_rapor.php';
 
 const SEVIYE = ['Düşük' => 1, 'Orta' => 2, 'Yüksek' => 3];
 // Ürün puanı ceza ağırlıkları (kaynak: FAO BEFS RA kataloğu kullanımı)
@@ -42,37 +43,6 @@ function ndvi_sinifi(float $v): array
     };
 }
 
-function ndvi_grafik(array $seri): string
-{
-    $maks = max(0.5, ceil(max(array_column($seri, 'ort_ndvi')) / 0.25) * 0.25);
-    // 0 → y=98, $maks → y=18
-    $y = fn(float $v): float => 98 - 80 * $v / $maks;
-    $n = count($seri);
-    $x = fn(int $i): float => $n === 1 ? 160.0 : 34 + (284 - 34) * $i / ($n - 1);
-
-    $o = '<svg viewBox="0 0 300 120" width="100%"><line x1="30" y1="98" x2="292" y2="98" stroke="#8C8C7A"/>'
-       . '<line x1="30" y1="8" x2="30" y2="98" stroke="#8C8C7A"/>';
-    foreach ([0, $maks / 2, $maks] as $t) {
-        $o .= '<text x="26" y="' . round($y($t) + 3, 1) . '" font-size="9" text-anchor="end" fill="#55645B">' . ondalik($t, $t == 0 ? 0 : 2) . '</text>'
-            . '<line x1="30" y1="' . round($y($t), 1) . '" x2="292" y2="' . round($y($t), 1) . '" stroke="#E6DFCF"/>';
-    }
-    $pts = [];
-    foreach ($seri as $i => $r) {
-        $pts[] = round($x($i), 1) . ',' . round($y((float) $r['ort_ndvi']), 1);
-    }
-    if ($n > 1) {
-        $o .= '<polyline points="' . implode(' ', $pts) . '" fill="none" stroke="#2F6B45" stroke-width="2"/>';
-    }
-    foreach ($seri as $i => $r) {
-        $cx = round($x($i), 1);
-        $cy = round($y((float) $r['ort_ndvi']), 1);
-        $o .= '<circle cx="' . $cx . '" cy="' . $cy . '" r="3.2" fill="#E3A93B"/>'
-            . '<text x="' . $cx . '" y="111" font-size="9" text-anchor="middle" fill="#55645B">' . h(date_create($r['goruntu_tarihi'])->format('d.m')) . '</text>'
-            . '<text x="' . $cx . '" y="' . round($cy - 6, 1) . '" font-size="9" text-anchor="middle" fill="#12281E">' . ondalik((float) $r['ort_ndvi']) . '</text>';
-    }
-    return $o . '</svg>';
-}
-
 function ndvi_kartlari(array $parsel): void
 {
     $seri = ndvi_seri((int) $parsel['parsel_id']);
@@ -93,8 +63,13 @@ function ndvi_kartlari(array $parsel): void
        . '<div class="sm">Parsel ortalaması; hücre bazlı değer saklanmıyor.</div></div></div>'
        . '<div class="sm" style="margin-top:8px">Kaynak: ' . h($son['kaynak']) . '</div></div>';
 
-    echo '<div class="card"><h2>NDVI zaman serisi</h2>' . ndvi_grafik($seri)
-       . '<div class="sm">' . count($seri) . ' görüntü · Kaynak: ' . h($son['kaynak']) . '</div></div></div>';
+    echo '<div class="card"><h2>NDVI zaman serisi</h2>';
+    grafik_ciz('ndviGrafik', ['type' => 'line', 'data' => [
+        'labels' => array_map(fn($r) => date_create($r['goruntu_tarihi'])->format('d.m'), $seri),
+        'datasets' => [['label' => 'NDVI', 'data' => array_map(fn($r) => (float) $r['ort_ndvi'], $seri),
+                        'borderColor' => '#2F6B45', 'backgroundColor' => '#E3A93B', 'pointRadius' => 4, 'tension' => 0.2]],
+    ], 'options' => ['scales' => ['y' => ['suggestedMin' => 0, 'suggestedMax' => 0.5]], 'plugins' => ['legend' => ['display' => false]]]], 200);
+    echo '<div class="sm">' . count($seri) . ' görüntü · Kaynak: ' . h($son['kaynak']) . '</div></div></div>';
 }
 
 /* ---------------------------------------------------------------- TOPRAK */
@@ -148,6 +123,43 @@ function urun_puanla(array $urun, array $olcum): array
     return [max(0, $puan), $not];
 }
 
+// Analiz raporu dosyasından ölçüm: yükleme formu ve onay öncesi önizleme
+function rapor_yukleme(int $pid): void
+{
+    $rapor = $_SESSION['rapor'] ?? null;
+    if ($rapor && $rapor['parsel_id'] !== $pid) $rapor = null;
+    $gizli = '<input type="hidden" name="parsel_id" value="' . $pid . '">';
+
+    echo '<h2 id="rapor" style="margin-top:14px">Analiz raporunu dosyadan yükle</h2>'
+       . '<form class="f" method="post" action="toprak_yukle.php" enctype="multipart/form-data">' . $gizli
+       . '<input type="hidden" name="islem" value="oku">'
+       . '<div class="sm"><a href="toprak_ornek.csv" download>Örnek dosyayı indirin</a>, laboratuvar raporundaki değerleri yazıp CSV olarak kaydedin.</div>'
+       . '<div><label for="dosya">Dosya (CSV)</label><input class="in" type="file" id="dosya" name="dosya" accept=".csv,text/csv" required style="width:100%"></div>'
+       . '<button class="btn g" type="submit" style="cursor:pointer">Dosyayı oku</button></form>';
+
+    $durum = $_GET['rapor'] ?? '';
+    if ($durum === 'tamam') echo '<div class="note ok" style="margin-top:6px">Rapordaki ölçüm kaydedildi.</div>';
+    if ($durum === 'var')   echo '<div class="note w" style="margin-top:6px">Bu rapor zaten kayıtlı; ikinci kez eklenmedi.</div>';
+    if (!$rapor) return;
+
+    if ($rapor['hatalar']) {
+        echo '<div class="note e" role="alert" style="margin-top:6px">Dosya kaydedilemez.<br>' . implode('<br>', array_map('h', $rapor['hatalar'])) . '</div>';
+        return;
+    }
+    echo '<div class="note w" style="margin-top:8px"><b>Önizleme</b> · henüz kaydedilmedi</div>'
+       . '<table><tr><th>Parametre</th><th>Dosyadaki değer</th><th>Kaydedilecek</th></tr>';
+    foreach ($rapor['satirlar'] as [$ad, $deger, $islem]) {
+        echo '<tr><td>' . h($ad) . '</td><td>' . h($deger) . '</td><td>' . h($islem) . '</td></tr>';
+    }
+    echo '</table><div class="sm">Sınır değerleri: ' . h(RAPOR_KAYNAK) . '</div>'
+       . '<div style="display:flex;gap:6px;margin-top:6px">';
+    foreach (['kaydet' => ['btn', 'Onayla ve kaydet'], 'vazgec' => ['btn g', 'Vazgeç']] as $islem => [$sinif, $etiket]) {
+        echo '<form method="post" action="toprak_yukle.php">' . $gizli . '<input type="hidden" name="islem" value="' . $islem . '">'
+           . '<button class="' . $sinif . '" type="submit" style="cursor:pointer">' . $etiket . '</button></form>';
+    }
+    echo '</div>';
+}
+
 function toprak_kartlari(array $parsel): void
 {
     $pid = (int) $parsel['parsel_id'];
@@ -168,12 +180,23 @@ function toprak_kartlari(array $parsel): void
            . '<option value="">—</option><option>Düşük</option><option>Orta</option><option>Yüksek</option></select></div>';
     }
     echo '</div><button class="btn" type="submit" style="text-align:center;cursor:pointer">Ölçümü kaydet</button>';
+    echo '<div class="sm" id="tahmin-not" style="margin-top:6px">Tahmini değerler getiriliyor…</div>';
+    echo '<script>(function(){var n=document.getElementById("tahmin-not");'
+       . 'fetch("toprak_tahmin.php?parsel_id=' . $pid . '").then(function(r){return r.json()}).then(function(d){'
+       . 'var s=[];if(d.ph!==null&&!ph.value){ph.value=String(d.ph).replace(".",",");s.push("pH "+d.ph+" (SoilGrids)")}'
+       . 'if(d.nem!==null&&!nem.value){nem.value=d.nem;s.push("nem %"+d.nem+" (Open-Meteo, son 30 gün)")}'
+       . 'if(s.length)yontem.value="Tahmini";'
+       . 'if(d.yeni&&!sessionStorage.getItem("tyenile"+' . $pid . ')){sessionStorage.setItem("tyenile"+' . $pid . ',"1");location.reload();return}'
+       . 'n.textContent=(s.length?"Tahmini olarak dolduruldu: "+s.join(", ")+". Değerleri düzeltebilir veya kendi ölçümünüzü yazabilirsiniz. ":"")+(d.notlar||[]).join(" ")'
+       . '}).catch(function(){n.textContent="Tahmini değerler getirilemedi; elle girin."})})();</script>';
     if (isset($_GET['hata'])) {
         echo '<div class="note e" role="alert">' . h($hata[$_GET['hata']] ?? 'Ölçüm kaydedilemedi.') . '</div>';
     } elseif (isset($_GET['tamam'])) {
         echo '<div class="note ok">Ölçüm kaydedildi.</div>';
     }
-    echo '</form><h2 style="margin-top:10px">Ölçüm geçmişi</h2>';
+    echo '</form>';
+    rapor_yukleme($pid);
+    echo '<h2 style="margin-top:10px">Ölçüm geçmişi</h2>';
 
     if (!$gecmis) {
         echo '<div class="sm">Henüz ölçüm girilmedi.</div>';
@@ -190,29 +213,9 @@ function toprak_kartlari(array $parsel): void
     }
     echo '</div>';
 
-    // ---- ürün önerisi: en güncel ölçüme göre
-    echo '<div class="card"><h2>Ürün önerisi</h2>';
-    if (!$gecmis) {
-        echo '<div class="note w">Öneri için önce bir toprak ölçümü girin.</div></div></div>';
-        return;
-    }
-    $son = $gecmis[0];
-    $sonuc = [];
-    foreach (db()->query('SELECT * FROM URUN ORDER BY ad')->fetchAll() as $u) {
-        [$puan, $not] = urun_puanla($u, $son);
-        $sonuc[] = ['ad' => $u['ad'], 'kategori' => $u['kategori'], 'puan' => $puan, 'not' => $not];
-    }
-    usort($sonuc, fn($a, $b) => $b['puan'] <=> $a['puan'] ?: strcmp($a['ad'], $b['ad']));
-    echo '<div class="sm" style="margin-bottom:4px">' . h(tarih_tr($son['olcum_tarihi'])) . ' tarihli ' . h(mb_strtolower($son['yontem'])) . ' ölçüme göre</div>';
-    foreach ($sonuc as $s) {
-        echo '<div style="margin:5px 0"><div style="display:flex;justify-content:space-between"><b>' . h($s['ad']) . '</b><b>%' . $s['puan'] . '</b></div>'
-           . '<div class="bar ' . ($s['puan'] < 100 ? 'a' : '') . '"><i style="width:' . $s['puan'] . '%"></i></div>'
-           . '<div class="sm">' . h($s['not'] ? implode('; ', $s['not']) : 'ölçülen değerlerde ceza yok') . '</div></div>';
-    }
-    echo '<div class="sm" style="margin-top:4px">Ceza ağırlıkları: pH ' . CEZA['ph'] . ', nem ' . CEZA['nem'] . ', tuz ' . CEZA['tuz']
-       . ', fosfor ' . CEZA['fosfor'] . '. Ölçülmeyen değerler cezalandırılmaz. Kaynak: FAO BEFS RA kataloğu.</div>';
-
-    // münavebe: bu parseldeki en son kayıtlı ekim
+    // münavebe uyarısı; ürün sıralaması oneri.php'dedir
+    echo '</div><div class="card"><h2>Münavebe</h2>';
+    // bu parseldeki en son kayıtlı ekim
     $st = db()->prepare(
         'SELECT e.sezon_yil, u.ad, u.kategori FROM EKIM e JOIN URUN u ON u.urun_id = e.urun_id
           WHERE e.parsel_id = :p AND e.durum <> \'İptal\' ORDER BY e.sezon_yil DESC, e.ekim_id DESC LIMIT 1'
@@ -221,6 +224,8 @@ function toprak_kartlari(array $parsel): void
     if ($e = $st->fetch()) {
         echo '<div class="note w" style="margin-top:8px"><b>Münavebe:</b> son kayıtlı ekim (' . (int) $e['sezon_yil'] . ') '
            . h($e['ad']) . ' (' . h($e['kategori']) . '); aynı kategoriden ürün seçiyorsanız ürün sırasını değiştirmek düşünülebilir.</div>';
+    } else {
+        echo '<div class="sm">Bu parselde henüz ekim kaydı yok.</div>';
     }
-    echo '<div style="margin-top:8px"><a class="btn" href="ekim.php?id=' . $pid . '">Ekim planla →</a></div></div></div>';
+    echo '</div></div>';
 }

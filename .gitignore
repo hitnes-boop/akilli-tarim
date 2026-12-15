@@ -1,3 +1,4 @@
 *.log
 *.user
 .vs/
+php/yz_anahtar.php

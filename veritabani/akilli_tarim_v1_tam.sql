@@ -58,6 +58,10 @@ INSERT INTO "EKIM_GIDER" VALUES(4,3,300.0);
 INSERT INTO "EKIM_GIDER" VALUES(4,4,400.0);
 INSERT INTO "EKIM_GIDER" VALUES(4,5,400.0);
 INSERT INTO "EKIM_GIDER" VALUES(4,6,330.0);
+CREATE TABLE EKIM_TAHMIN (
+    ekim_id INTEGER PRIMARY KEY REFERENCES EKIM(ekim_id) ON DELETE CASCADE,
+    verim_kg_da REAL CHECK (verim_kg_da > 0),
+    fiyat_tl_ton REAL CHECK (fiyat_tl_ton > 0));
 CREATE TABLE FIYAT (
     fiyat_id      INTEGER PRIMARY KEY,
     urun_id       INTEGER NOT NULL REFERENCES URUN(urun_id),
@@ -67,6 +71,20 @@ CREATE TABLE FIYAT (
 );
 INSERT INTO "FIYAT" VALUES(1,1,1,16500.0,'2026-06-09');
 INSERT INTO "FIYAT" VALUES(2,2,1,12750.0,'2026-06-09');
+INSERT INTO "FIYAT" VALUES(3,11,13,3720.0,'2026-12-08');
+INSERT INTO "FIYAT" VALUES(4,5,15,38000.0,'2026-10-15');
+INSERT INTO "FIYAT" VALUES(5,4,16,13620.0,'2026-11-24');
+INSERT INTO "FIYAT" VALUES(6,12,17,38750.0,'2026-11-30');
+INSERT INTO "FIYAT" VALUES(7,6,18,16610.0,'2026-12-02');
+INSERT INTO "FIYAT" VALUES(8,7,19,15556.0,'2026-11-20');
+INSERT INTO "FIYAT" VALUES(9,3,20,34000.0,'2026-09-01');
+INSERT INTO "FIYAT" VALUES(10,14,21,5200.0,'2026-08-26');
+INSERT INTO "FIYAT" VALUES(11,13,22,6200.0,'2026-10-13');
+INSERT INTO "FIYAT" VALUES(12,15,22,5000.0,'2026-10-13');
+INSERT INTO "FIYAT" VALUES(13,10,23,72000.0,'2026-10-01');
+INSERT INTO "FIYAT" VALUES(14,16,24,17000.0,'2026-06-01');
+INSERT INTO "FIYAT" VALUES(15,8,25,25000.0,'2026-12-08');
+INSERT INTO "FIYAT" VALUES(16,9,25,30000.0,'2026-12-08');
 CREATE TABLE HASAT (                                      -- EKIM ile 1:1
     ekim_id             INTEGER PRIMARY KEY REFERENCES EKIM(ekim_id) ON DELETE CASCADE,
     hasat_tarihi        TEXT NOT NULL,
@@ -103,19 +121,38 @@ INSERT INTO "KAYNAK" VALUES(7,'Nominatim (OpenStreetMap)','https://www.openstree
 INSERT INTO "KAYNAK" VALUES(8,'Karabak vd. 2019, Toprak Su Dergisi','https://dergipark.org.tr/en/download/article-file/873425','Tohum','2026-11-01','Çalışıyor');
 INSERT INTO "KAYNAK" VALUES(9,'Özkan ve Deniz 2025, Gaziantep Üniversitesi Sosyal Bilimler Dergisi','https://dergipark.org.tr/en/download/article-file/4491167','Tohum','2026-11-01','Çalışıyor');
 INSERT INTO "KAYNAK" VALUES(10,'Yücel, Karakılçık Buğdayı Rehberi, Buğday Derneği','https://iklimdostuciftlikler.bugday.org/kaynaklar/hatay/Hatay%20-%20Karak%C4%B1l%C3%A7%C4%B1k%20Bu%C4%9Fday%C4%B1.pdf','Tohum','2026-11-01','Çalışıyor');
-CREATE TABLE KULLANICI (
+INSERT INTO "KAYNAK" VALUES(11,'FAO ECOCROP ürün istekleri','https://raw.githubusercontent.com/OpenCLIM/ecocrop/main/EcoCrop_DB.csv','Gereksinim','2026-12-08','Çalışıyor');
+INSERT INTO "KAYNAK" VALUES(12,'Our World in Data ürün verimleri (FAO)','https://ourworldindata.org/crop-yields','Verim','2026-12-08','Çalışıyor');
+INSERT INTO "KAYNAK" VALUES(13,'Türkşeker 2026-2027 pancar fiyatı (basın haberi)','https://www.yeniakit.com.tr/haber/ureticiler-2026-2027-alim-fiyatini-merakla-bekliyordu-seker-pancarinda-fiyat-ton-basina-3720-lira-2027962.html','Fiyat','2026-12-08','Çalışıyor');
+INSERT INTO "KAYNAK" VALUES(14,'TEPGE Ayçiçeği Durum-Tahmin Raporu','https://arastirma.tarimorman.gov.tr/tepge/Belgeler/PDF%20Durum-Tahmin%20Raporlar%C4%B1/2025%20Durum-Tahmin%20Raporlar%C4%B1/Ay%C3%A7i%C3%A7e%C4%9Fi%20Durum%20Tahmin%20Raporu%202025-416%20TEPGE.pdf','Verim','2026-12-08','Çalışıyor');
+INSERT INTO "KAYNAK" VALUES(15,'Resmî: TMO çeltik fiyatı, Osmancık (basın haberi) [fiyat]','https://tekha.com.tr/tmo-2026-yili-celtik-alim-fiyatlarini-belirledi','Fiyat','2026-12-08','Çalışıyor');
+INSERT INTO "KAYNAK" VALUES(16,'Haber/piyasa: dane mısır fiyatı [fiyat]','https://hayvanci.com/fiyatlar/misir','Fiyat','2026-12-08','Çalışıyor');
+INSERT INTO "KAYNAK" VALUES(17,'Haber/piyasa: Adana borsası kütlü pamuk [fiyat]','https://haldefiyat.com/analiz/pamuk-sezonu-2026-acilis-fiyati-2025-karsilastirmasi','Fiyat','2026-12-08','Çalışıyor');
+INSERT INTO "KAYNAK" VALUES(18,'Haber/piyasa: Polatlı borsası yulaf [fiyat]','https://borsa.tobb.org.tr/english/','Fiyat','2026-12-08','Çalışıyor');
+INSERT INTO "KAYNAK" VALUES(19,'Haber/piyasa: TOBB borsa çavdar [fiyat]','https://borsa.tobb.org.tr/english/','Fiyat','2026-12-08','Çalışıyor');
+INSERT INTO "KAYNAK" VALUES(20,'Haber/piyasa: ayçiçeği ön alım fiyatı [fiyat]','https://sadecetv.com/2026-aycicegi-fiyatinda-yeni-donem','Fiyat','2026-12-08','Çalışıyor');
+INSERT INTO "KAYNAK" VALUES(21,'Haber/piyasa: salçalık domates sözleşme fiyatı [fiyat]','https://ticaretgazetesi.com.tr/2026/08/26/salcalik-domateste-fiyat-krizi/','Fiyat','2026-12-08','Çalışıyor');
+INSERT INTO "KAYNAK" VALUES(22,'Haber/piyasa: hal fiyatı alt sınırı (patates, soğan) [fiyat]','https://www.cukurovadefteri.com/haller.html','Fiyat','2026-12-08','Çalışıyor');
+INSERT INTO "KAYNAK" VALUES(23,'Haber/piyasa: üretici notu, kuru fasulye [fiyat]','https://www.tarimziraat.com/','Fiyat','2026-12-08','Çalışıyor');
+INSERT INTO "KAYNAK" VALUES(24,'Haber/piyasa: yonca balyası ilanı [fiyat]','https://www.tarimziraat.com/fiyat/yonca_balyasi_fiyatlari-a9.html','Fiyat','2026-12-08','Çalışıyor');
+INSERT INTO "KAYNAK" VALUES(25,'TAHMİNİ (kaynaksız yaklaşık değer) [fiyat]','','Fiyat','2026-12-08','Çalışıyor');
+INSERT INTO "KAYNAK" VALUES(26,'TEPGE Kuru Soğan Ürün Raporu 2025 [verim]','https://arastirma.tarimorman.gov.tr/tepge/','Verim','2026-12-08','Çalışıyor');
+INSERT INTO "KAYNAK" VALUES(27,'Haber/piyasa: 2025 gider-gelir yazısı (kütlü pamuk) [verim]','https://www.bismilhaber.com.tr/2025-yili-turkiyede-bitkisel-uretimde-dekar-basina-gider-gelir-analizi-ve-tarim-desteklerinin-etkinligi','Verim','2026-12-08','Çalışıyor');
+INSERT INTO "KAYNAK" VALUES(28,'TAHMİNİ (kaynaksız yaklaşık değer) [verim]','','Verim','2026-12-08','Çalışıyor');
+CREATE TABLE "KULLANICI" (
     kullanici_id  INTEGER PRIMARY KEY,
     ad            TEXT NOT NULL,
     email         TEXT NOT NULL UNIQUE,
     parola_tuz    TEXT NOT NULL,
     parola_hash   TEXT NOT NULL,
-    rol           TEXT NOT NULL CHECK (rol IN ('Çiftçi','Danışman')),
+    rol           TEXT NOT NULL CHECK (rol IN ('Çiftçi','Danışman','Yönetici')),
     aktif         INTEGER NOT NULL DEFAULT 1 CHECK (aktif IN (0, 1)),
     kayit_tarihi  TEXT NOT NULL DEFAULT (datetime('now'))
 );
-INSERT INTO "KULLANICI" VALUES(1,'Mehmet Usta','mehmet@ornek.com','ornek-tuz-0123456789ab','ornek-hash-mehmet','Çiftçi',1,'2026-11-18 21:07:46');
-INSERT INTO "KULLANICI" VALUES(2,'Ali Çiftçi','ali@ornek.com','ornek-tuz-0123456789ab','ornek-hash-ali','Çiftçi',1,'2026-11-18 21:07:46');
-INSERT INTO "KULLANICI" VALUES(3,'Zeynep Danışman','zeynep.danisman@ornek.com','ornek-tuz-0123456789ab','ornek-hash-zeynep.danisman','Danışman',1,'2026-11-18 21:07:46');
+INSERT INTO "KULLANICI" VALUES(1,'Mehmet Usta','mehmet@ornek.com','e3710d3c57e0a4e94f1bbc4024b68cf9','61fa96114a053a1cfc4b21bad9fc13c934a12adfb6b0f2480b8703443e252cd6','Çiftçi',1,'2026-11-18 21:07:46');
+INSERT INTO "KULLANICI" VALUES(2,'Ali Çiftçi','ali@ornek.com','0f8015185baf908d356cd5cdeff08ffa','74e029bab9a9b720f989726f0cec07f3c4dbd9804da80fcc438f74a19ea7583f','Çiftçi',1,'2026-11-18 21:07:46');
+INSERT INTO "KULLANICI" VALUES(3,'Zeynep Danışman','zeynep.danisman@ornek.com','08fc7fe073143796aa7ae32a27f364f4','3e264029f7df9acc3094e32071296915107218cdba35805a56e1c5b840976de8','Danışman',1,'2026-11-18 21:07:46');
+INSERT INTO "KULLANICI" VALUES(4,'Sistem Yöneticisi','admin@ornek.com','6cac81979016c00e877494a4f319b412','023105ef8bce5640a1f0656c9d37fd78ab852914be0197fcbbbde9e4c4ca3585','Yönetici',1,'2026-12-08 11:57:01');
 CREATE TABLE NDVI_OLCUM (
     ndvi_id         INTEGER PRIMARY KEY,
     parsel_id       INTEGER NOT NULL REFERENCES PARSEL(parsel_id) ON DELETE CASCADE,
@@ -204,6 +241,40 @@ CREATE TABLE URUN (
 INSERT INTO "URUN" VALUES(1,'Buğday','Tahıl',6.0,7.0,NULL,NULL,'Düşük',NULL,3);
 INSERT INTO "URUN" VALUES(2,'Arpa','Tahıl',6.5,7.5,NULL,NULL,'Düşük',NULL,3);
 INSERT INTO "URUN" VALUES(3,'Ayçiçeği','Yağlı Tohum',6.0,7.5,NULL,NULL,'Düşük',NULL,3);
+INSERT INTO "URUN" VALUES(4,'Mısır','Tahıl',5.0,7.0,NULL,NULL,NULL,NULL,11);
+INSERT INTO "URUN" VALUES(5,'Çeltik','Tahıl',5.5,7.0,NULL,NULL,NULL,NULL,11);
+INSERT INTO "URUN" VALUES(6,'Yulaf','Tahıl',5.0,6.0,NULL,NULL,NULL,NULL,11);
+INSERT INTO "URUN" VALUES(7,'Çavdar','Tahıl',5.5,6.0,NULL,NULL,NULL,NULL,11);
+INSERT INTO "URUN" VALUES(8,'Soya','Yağlı Tohum',5.5,6.5,NULL,NULL,NULL,NULL,11);
+INSERT INTO "URUN" VALUES(9,'Kanola','Yağlı Tohum',6.5,7.6,NULL,NULL,NULL,NULL,11);
+INSERT INTO "URUN" VALUES(10,'Kuru fasulye','Baklagil',5.5,7.5,NULL,NULL,NULL,NULL,11);
+INSERT INTO "URUN" VALUES(11,'Şeker pancarı','Diğer',6.0,7.0,NULL,NULL,NULL,NULL,11);
+INSERT INTO "URUN" VALUES(12,'Pamuk','Diğer',6.0,7.5,NULL,NULL,NULL,NULL,11);
+INSERT INTO "URUN" VALUES(13,'Patates','Diğer',5.0,6.2,NULL,NULL,NULL,NULL,11);
+INSERT INTO "URUN" VALUES(14,'Domates','Diğer',5.5,6.8,NULL,NULL,NULL,NULL,11);
+INSERT INTO "URUN" VALUES(15,'Soğan','Diğer',6.0,7.0,NULL,NULL,NULL,NULL,11);
+INSERT INTO "URUN" VALUES(16,'Yonca','Diğer',6.5,7.5,NULL,NULL,NULL,NULL,11);
+CREATE TABLE URUN_IKLIM (
+    urun_id INTEGER PRIMARY KEY REFERENCES URUN(urun_id),
+    sic_opt_min REAL NOT NULL, sic_opt_max REAL NOT NULL, sic_min REAL NOT NULL, sic_max REAL NOT NULL,
+    yagis_opt_min REAL NOT NULL, yagis_min REAL NOT NULL, gun_min INTEGER NOT NULL,
+    kaynak_id INTEGER NOT NULL REFERENCES KAYNAK(kaynak_id));
+INSERT INTO "URUN_IKLIM" VALUES(1,15.0,23.0,5.0,27.0,750.0,300.0,90,11);
+INSERT INTO "URUN_IKLIM" VALUES(2,15.0,20.0,2.0,40.0,500.0,200.0,90,11);
+INSERT INTO "URUN_IKLIM" VALUES(3,17.0,34.0,5.0,45.0,600.0,300.0,70,11);
+INSERT INTO "URUN_IKLIM" VALUES(4,18.0,33.0,10.0,47.0,600.0,400.0,65,11);
+INSERT INTO "URUN_IKLIM" VALUES(5,20.0,30.0,10.0,36.0,1500.0,1000.0,80,11);
+INSERT INTO "URUN_IKLIM" VALUES(6,16.0,20.0,5.0,30.0,600.0,250.0,110,11);
+INSERT INTO "URUN_IKLIM" VALUES(7,15.0,20.0,3.0,31.0,600.0,400.0,110,11);
+INSERT INTO "URUN_IKLIM" VALUES(8,20.0,33.0,10.0,38.0,600.0,450.0,75,11);
+INSERT INTO "URUN_IKLIM" VALUES(9,15.0,25.0,5.0,41.0,500.0,400.0,85,11);
+INSERT INTO "URUN_IKLIM" VALUES(10,16.0,25.0,7.0,32.0,500.0,300.0,50,11);
+INSERT INTO "URUN_IKLIM" VALUES(11,15.0,25.0,4.0,35.0,600.0,500.0,160,11);
+INSERT INTO "URUN_IKLIM" VALUES(12,22.0,36.0,15.0,42.0,750.0,450.0,150,11);
+INSERT INTO "URUN_IKLIM" VALUES(13,15.0,25.0,7.0,30.0,500.0,250.0,90,11);
+INSERT INTO "URUN_IKLIM" VALUES(14,20.0,27.0,7.0,35.0,600.0,400.0,70,11);
+INSERT INTO "URUN_IKLIM" VALUES(15,12.0,25.0,4.0,30.0,350.0,300.0,85,11);
+INSERT INTO "URUN_IKLIM" VALUES(16,21.0,27.0,5.0,45.0,600.0,350.0,100,11);
 CREATE TABLE VERIM (
     verim_id     INTEGER PRIMARY KEY,
     urun_id      INTEGER NOT NULL REFERENCES URUN(urun_id),
@@ -233,6 +304,116 @@ INSERT INTO "VERIM" VALUES(17,2,2,'Konya',2022,317.0);
 INSERT INTO "VERIM" VALUES(18,2,2,'Konya',2023,348.0);
 INSERT INTO "VERIM" VALUES(19,2,2,'Konya',2024,287.0);
 INSERT INTO "VERIM" VALUES(20,2,2,'Konya',2025,214.0);
+INSERT INTO "VERIM" VALUES(21,1,12,'Türkiye',2024,300.0);
+INSERT INTO "VERIM" VALUES(22,2,12,'Türkiye',2024,254.0);
+INSERT INTO "VERIM" VALUES(23,4,12,'Türkiye',2024,1026.0);
+INSERT INTO "VERIM" VALUES(24,5,12,'Türkiye',2024,791.0);
+INSERT INTO "VERIM" VALUES(25,8,12,'Türkiye',2024,412.0);
+INSERT INTO "VERIM" VALUES(26,9,12,'Türkiye',2024,318.0);
+INSERT INTO "VERIM" VALUES(27,10,12,'Türkiye',2024,304.0);
+INSERT INTO "VERIM" VALUES(28,11,12,'Türkiye',2024,7093.0);
+INSERT INTO "VERIM" VALUES(29,13,12,'Türkiye',2024,3525.0);
+INSERT INTO "VERIM" VALUES(30,14,12,'Türkiye',2024,8017.0);
+INSERT INTO "VERIM" VALUES(31,1,12,'Türkiye',2015,288.0);
+INSERT INTO "VERIM" VALUES(32,1,12,'Türkiye',2016,271.0);
+INSERT INTO "VERIM" VALUES(33,1,12,'Türkiye',2017,281.0);
+INSERT INTO "VERIM" VALUES(34,1,12,'Türkiye',2018,274.0);
+INSERT INTO "VERIM" VALUES(35,1,12,'Türkiye',2019,278.0);
+INSERT INTO "VERIM" VALUES(36,1,12,'Türkiye',2020,296.0);
+INSERT INTO "VERIM" VALUES(37,1,12,'Türkiye',2021,266.0);
+INSERT INTO "VERIM" VALUES(38,1,12,'Türkiye',2022,299.0);
+INSERT INTO "VERIM" VALUES(39,1,12,'Türkiye',2023,322.0);
+INSERT INTO "VERIM" VALUES(40,2,12,'Türkiye',2015,288.0);
+INSERT INTO "VERIM" VALUES(41,2,12,'Türkiye',2016,248.0);
+INSERT INTO "VERIM" VALUES(42,2,12,'Türkiye',2017,294.0);
+INSERT INTO "VERIM" VALUES(43,2,12,'Türkiye',2018,269.0);
+INSERT INTO "VERIM" VALUES(44,2,12,'Türkiye',2019,266.0);
+INSERT INTO "VERIM" VALUES(45,2,12,'Türkiye',2020,268.0);
+INSERT INTO "VERIM" VALUES(46,2,12,'Türkiye',2021,187.0);
+INSERT INTO "VERIM" VALUES(47,2,12,'Türkiye',2022,267.0);
+INSERT INTO "VERIM" VALUES(48,2,12,'Türkiye',2023,281.0);
+INSERT INTO "VERIM" VALUES(49,4,12,'Türkiye',2015,933.0);
+INSERT INTO "VERIM" VALUES(50,4,12,'Türkiye',2016,942.0);
+INSERT INTO "VERIM" VALUES(51,4,12,'Türkiye',2017,925.0);
+INSERT INTO "VERIM" VALUES(52,4,12,'Türkiye',2018,964.0);
+INSERT INTO "VERIM" VALUES(53,4,12,'Türkiye',2019,940.0);
+INSERT INTO "VERIM" VALUES(54,4,12,'Türkiye',2020,941.0);
+INSERT INTO "VERIM" VALUES(55,4,12,'Türkiye',2021,890.0);
+INSERT INTO "VERIM" VALUES(56,4,12,'Türkiye',2022,933.0);
+INSERT INTO "VERIM" VALUES(57,4,12,'Türkiye',2023,939.0);
+INSERT INTO "VERIM" VALUES(58,13,12,'Türkiye',2015,3095.0);
+INSERT INTO "VERIM" VALUES(59,13,12,'Türkiye',2016,3283.0);
+INSERT INTO "VERIM" VALUES(60,13,12,'Türkiye',2017,3360.0);
+INSERT INTO "VERIM" VALUES(61,13,12,'Türkiye',2018,3348.0);
+INSERT INTO "VERIM" VALUES(62,13,12,'Türkiye',2019,3538.0);
+INSERT INTO "VERIM" VALUES(63,13,12,'Türkiye',2020,3514.0);
+INSERT INTO "VERIM" VALUES(64,13,12,'Türkiye',2021,3682.0);
+INSERT INTO "VERIM" VALUES(65,13,12,'Türkiye',2022,3739.0);
+INSERT INTO "VERIM" VALUES(66,13,12,'Türkiye',2023,3777.0);
+INSERT INTO "VERIM" VALUES(67,5,12,'Türkiye',2015,794.0);
+INSERT INTO "VERIM" VALUES(68,5,12,'Türkiye',2016,793.0);
+INSERT INTO "VERIM" VALUES(69,5,12,'Türkiye',2017,822.0);
+INSERT INTO "VERIM" VALUES(70,5,12,'Türkiye',2018,782.0);
+INSERT INTO "VERIM" VALUES(71,5,12,'Türkiye',2019,791.0);
+INSERT INTO "VERIM" VALUES(72,5,12,'Türkiye',2020,782.0);
+INSERT INTO "VERIM" VALUES(73,5,12,'Türkiye',2021,772.0);
+INSERT INTO "VERIM" VALUES(74,5,12,'Türkiye',2022,788.0);
+INSERT INTO "VERIM" VALUES(75,5,12,'Türkiye',2023,803.0);
+INSERT INTO "VERIM" VALUES(76,8,12,'Türkiye',2015,440.0);
+INSERT INTO "VERIM" VALUES(77,8,12,'Türkiye',2016,432.0);
+INSERT INTO "VERIM" VALUES(78,8,12,'Türkiye',2017,442.0);
+INSERT INTO "VERIM" VALUES(79,8,12,'Türkiye',2018,426.0);
+INSERT INTO "VERIM" VALUES(80,8,12,'Türkiye',2019,425.0);
+INSERT INTO "VERIM" VALUES(81,8,12,'Türkiye',2020,442.0);
+INSERT INTO "VERIM" VALUES(82,8,12,'Türkiye',2021,415.0);
+INSERT INTO "VERIM" VALUES(83,8,12,'Türkiye',2022,408.0);
+INSERT INTO "VERIM" VALUES(84,8,12,'Türkiye',2023,421.0);
+INSERT INTO "VERIM" VALUES(85,10,12,'Türkiye',2015,251.0);
+INSERT INTO "VERIM" VALUES(86,10,12,'Türkiye',2016,265.0);
+INSERT INTO "VERIM" VALUES(87,10,12,'Türkiye',2017,267.0);
+INSERT INTO "VERIM" VALUES(88,10,12,'Türkiye',2018,259.0);
+INSERT INTO "VERIM" VALUES(89,10,12,'Türkiye',2019,253.0);
+INSERT INTO "VERIM" VALUES(90,10,12,'Türkiye',2020,271.0);
+INSERT INTO "VERIM" VALUES(91,10,12,'Türkiye',2021,283.0);
+INSERT INTO "VERIM" VALUES(92,10,12,'Türkiye',2022,278.0);
+INSERT INTO "VERIM" VALUES(93,10,12,'Türkiye',2023,271.0);
+INSERT INTO "VERIM" VALUES(94,14,12,'Türkiye',2015,6746.0);
+INSERT INTO "VERIM" VALUES(95,14,12,'Türkiye',2016,6973.0);
+INSERT INTO "VERIM" VALUES(96,14,12,'Türkiye',2017,7184.0);
+INSERT INTO "VERIM" VALUES(97,14,12,'Türkiye',2018,7169.0);
+INSERT INTO "VERIM" VALUES(98,14,12,'Türkiye',2019,7405.0);
+INSERT INTO "VERIM" VALUES(99,14,12,'Türkiye',2020,7569.0);
+INSERT INTO "VERIM" VALUES(100,14,12,'Türkiye',2021,7927.0);
+INSERT INTO "VERIM" VALUES(101,14,12,'Türkiye',2022,8191.0);
+INSERT INTO "VERIM" VALUES(102,14,12,'Türkiye',2023,7996.0);
+INSERT INTO "VERIM" VALUES(103,11,12,'Türkiye',2015,5848.0);
+INSERT INTO "VERIM" VALUES(104,11,12,'Türkiye',2016,6086.0);
+INSERT INTO "VERIM" VALUES(105,11,12,'Türkiye',2017,6241.0);
+INSERT INTO "VERIM" VALUES(106,11,12,'Türkiye',2018,5998.0);
+INSERT INTO "VERIM" VALUES(107,11,12,'Türkiye',2019,5822.0);
+INSERT INTO "VERIM" VALUES(108,11,12,'Türkiye',2020,6846.0);
+INSERT INTO "VERIM" VALUES(109,11,12,'Türkiye',2021,5876.0);
+INSERT INTO "VERIM" VALUES(110,11,12,'Türkiye',2022,6518.0);
+INSERT INTO "VERIM" VALUES(111,11,12,'Türkiye',2023,6936.0);
+INSERT INTO "VERIM" VALUES(112,9,12,'Türkiye',2015,344.0);
+INSERT INTO "VERIM" VALUES(113,9,12,'Türkiye',2016,353.0);
+INSERT INTO "VERIM" VALUES(114,9,12,'Türkiye',2017,364.0);
+INSERT INTO "VERIM" VALUES(115,9,12,'Türkiye',2018,330.0);
+INSERT INTO "VERIM" VALUES(116,9,12,'Türkiye',2019,343.0);
+INSERT INTO "VERIM" VALUES(117,9,12,'Türkiye',2020,347.0);
+INSERT INTO "VERIM" VALUES(118,9,12,'Türkiye',2021,372.0);
+INSERT INTO "VERIM" VALUES(119,9,12,'Türkiye',2022,365.0);
+INSERT INTO "VERIM" VALUES(120,9,12,'Türkiye',2023,372.0);
+INSERT INTO "VERIM" VALUES(121,3,14,'Türkiye',2020,284.0);
+INSERT INTO "VERIM" VALUES(122,3,14,'Türkiye',2021,268.0);
+INSERT INTO "VERIM" VALUES(123,3,14,'Türkiye',2022,260.0);
+INSERT INTO "VERIM" VALUES(124,3,14,'Türkiye',2023,231.0);
+INSERT INTO "VERIM" VALUES(125,3,14,'Türkiye',2024,225.0);
+INSERT INTO "VERIM" VALUES(126,15,26,'Türkiye',2024,4300.0);
+INSERT INTO "VERIM" VALUES(127,12,27,'Türkiye',2025,485.0);
+INSERT INTO "VERIM" VALUES(128,6,28,'Türkiye',2024,280.0);
+INSERT INTO "VERIM" VALUES(129,7,28,'Türkiye',2024,250.0);
+INSERT INTO "VERIM" VALUES(130,16,28,'Türkiye',2024,1200.0);
 CREATE INDEX idx_parsel_kullanici      ON PARSEL(kullanici_id);
 CREATE INDEX idx_toprak_parsel_tarih   ON TOPRAK_OLCUM(parsel_id, olcum_tarihi DESC);
 CREATE INDEX idx_ndvi_parsel_tarih     ON NDVI_OLCUM(parsel_id, goruntu_tarihi DESC);
@@ -256,24 +437,6 @@ SELECT p.parsel_id, p.ad AS parsel, k.ad AS sahibi, p.il, p.ilce, p.alan_da,
 FROM PARSEL p
 JOIN KULLANICI k ON k.kullanici_id = p.kullanici_id
 LEFT JOIN v_son_toprak s ON s.parsel_id = p.parsel_id;
-CREATE VIEW v_ekim_kar AS
-SELECT e.ekim_id, p.ad AS parsel, u.ad AS urun, e.sezon_yil, e.durum, p.alan_da,
-       ROUND(COALESCE(g.gider_da, 0) * p.alan_da, 2) AS toplam_gider_tl,
-       ROUND(p.alan_da * v.son_verim * f.fiyat_tl_ton / 1000.0, 2) AS tahmini_gelir_tl,
-       ROUND(p.alan_da * v.son_verim * f.fiyat_tl_ton / 1000.0 - COALESCE(g.gider_da, 0) * p.alan_da, 2) AS tahmini_kar_tl,
-       ROUND(h.miktar_kg * h.satis_fiyati_tl_kg, 2) AS gerceklesen_gelir_tl,
-       ROUND(h.miktar_kg * h.satis_fiyati_tl_kg - COALESCE(g.gider_da, 0) * p.alan_da, 2) AS gerceklesen_kar_tl
-FROM EKIM e
-JOIN PARSEL p ON p.parsel_id = e.parsel_id
-JOIN URUN u ON u.urun_id = e.urun_id
-LEFT JOIN (SELECT ekim_id, SUM(tutar) AS gider_da FROM EKIM_GIDER GROUP BY ekim_id) g ON g.ekim_id = e.ekim_id
-LEFT JOIN (SELECT v1.urun_id, v1.il, v1.verim_kg_da AS son_verim FROM VERIM v1
-           WHERE v1.yil = (SELECT MAX(v2.yil) FROM VERIM v2 WHERE v2.urun_id = v1.urun_id AND v2.il = v1.il)) v
-       ON v.urun_id = e.urun_id AND v.il = p.il
-LEFT JOIN (SELECT urun_id, fiyat_tl_ton FROM FIYAT f1
-           WHERE f1.tarih = (SELECT MAX(f2.tarih) FROM FIYAT f2 WHERE f2.urun_id = f1.urun_id)) f
-       ON f.urun_id = e.urun_id
-LEFT JOIN HASAT h ON h.ekim_id = e.ekim_id;
 CREATE TRIGGER tr_parsel_sahip_rol BEFORE INSERT ON PARSEL
 BEGIN
     SELECT RAISE(ABORT, 'Parsel yalnızca Çiftçi rolündeki kullanıcıya eklenebilir')
@@ -288,4 +451,23 @@ CREATE TRIGGER tr_hasat_durum AFTER INSERT ON HASAT
 BEGIN
     UPDATE EKIM SET durum = 'Hasat edildi' WHERE ekim_id = NEW.ekim_id;
 END;
+CREATE VIEW v_ekim_kar AS
+SELECT x.ekim_id, x.parsel, x.urun, x.sezon_yil, x.durum, x.alan_da,
+       ROUND(x.gider_da * x.alan_da, 2) AS toplam_gider_tl,
+       ROUND(x.alan_da * x.verim * x.fiyat / 1000.0, 2) AS tahmini_gelir_tl,
+       ROUND(x.alan_da * x.verim * x.fiyat / 1000.0 - x.gider_da * x.alan_da, 2) AS tahmini_kar_tl,
+       ROUND(x.miktar_kg * x.satis_fiyati_tl_kg, 2) AS gerceklesen_gelir_tl,
+       ROUND(x.miktar_kg * x.satis_fiyati_tl_kg - x.gider_da * x.alan_da, 2) AS gerceklesen_kar_tl
+FROM (SELECT e.ekim_id, p.ad AS parsel, u.ad AS urun, e.sezon_yil, e.durum, p.alan_da, h.miktar_kg, h.satis_fiyati_tl_kg,
+             COALESCE((SELECT SUM(tutar) FROM EKIM_GIDER g WHERE g.ekim_id = e.ekim_id), 0) AS gider_da,
+             COALESCE(t.verim_kg_da,
+                      (SELECT verim_kg_da FROM VERIM v WHERE v.urun_id = e.urun_id AND v.il = p.il ORDER BY yil DESC LIMIT 1),
+                      (SELECT verim_kg_da FROM VERIM v WHERE v.urun_id = e.urun_id AND v.il = 'Türkiye' ORDER BY yil DESC LIMIT 1)) AS verim,
+             COALESCE(t.fiyat_tl_ton,
+                      (SELECT fiyat_tl_ton FROM FIYAT f WHERE f.urun_id = e.urun_id ORDER BY tarih DESC, fiyat_id DESC LIMIT 1)) AS fiyat
+        FROM EKIM e
+        JOIN PARSEL p ON p.parsel_id = e.parsel_id
+        JOIN URUN u ON u.urun_id = e.urun_id
+        LEFT JOIN EKIM_TAHMIN t ON t.ekim_id = e.ekim_id
+        LEFT JOIN HASAT h ON h.ekim_id = e.ekim_id) x;
 COMMIT;

@@ -19,3 +19,18 @@ function db(): PDO
     }
     return $pdo;
 }
+
+// Yanıt vermeyen dış servis 10 dakika tekrar çağrılmaz: PHP'nin yerleşik sunucusu tek iş parçacıklıdır,
+// her bekleyen istek bütün siteyi dondurur.
+function servis_kapali(string $ad): bool
+{
+    $f = sys_get_temp_dir() . '/akilli_tarim_' . $ad;
+    clearstatcache(true, $f);
+    return is_file($f) && filemtime($f) > time() - 600;
+}
+
+function servis_durumu(string $ad, bool $calisiyor): void
+{
+    $f = sys_get_temp_dir() . '/akilli_tarim_' . $ad;
+    if ($calisiyor) @unlink($f); else @touch($f);
+}

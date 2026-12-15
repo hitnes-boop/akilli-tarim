@@ -23,7 +23,7 @@ $parola2 = (string) ($_POST['parola2'] ?? '');
 $rol    = (string) ($_POST['rol'] ?? '');
 
 // Güvenlik için rol sunucuda da sınırlanır (veritabanı CHECK'i ikinci savunma)
-if (!array_key_exists($rol, ROL_SAYFA))          kayit_hatasi('rol');
+if (!in_array($rol, KAYIT_ROLLERI, true))        kayit_hatasi('rol');
 if ($ad === '' || mb_strlen($ad) > 80)           kayit_hatasi('ad');
 if (!filter_var($eposta, FILTER_VALIDATE_EMAIL)) kayit_hatasi('eposta');
 if (mb_strlen($parola) < 6)                      kayit_hatasi('kisa');

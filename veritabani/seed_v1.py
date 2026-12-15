@@ -1,10 +1,18 @@
-import sqlite3, os, json, sys
+import sqlite3, os, json, sys, tempfile, zipfile
 sys.stdout.reconfigure(encoding='utf-8')
 HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(HERE, '..', 'src_zip', 'tarim', 'tarim.db')
+# Kaynak veri: v0.1 ön çalışmasının arşivindeki tarim.db (geçici klasöre açılır)
+ZIP = os.path.join(HERE, '..', 'on_calisma', 'AkilliTarim_v0.1_CSharp.zip')
+gecici = tempfile.mkdtemp()
+SRC = os.path.join(gecici, 'tarim.db')
+with zipfile.ZipFile(ZIP) as z:
+    uye = next(i for i in z.infolist() if i.filename.replace('\\', '/') == 'tarim/tarim.db')
+    with open(SRC, 'wb') as f: f.write(z.read(uye))
 OUT = os.path.join(HERE, 'akilli_tarim_v1.db')
-if os.path.exists(OUT): os.remove(OUT)
-d = sqlite3.connect(OUT)
+# Yeni veritabanı yan dosyada kurulur; mevcut olan ancak her şey bitince değiştirilir
+YENI = OUT + '.yeni'
+if os.path.exists(YENI): os.remove(YENI)
+d = sqlite3.connect(YENI)
 d.execute('PRAGMA foreign_keys = ON')
 d.executescript(open(os.path.join(HERE, 'schema_v1.sql'), encoding='utf-8').read())
 src = sqlite3.connect(SRC); src.row_factory = sqlite3.Row
@@ -115,3 +123,6 @@ say(); say('=== SATIR SAYILARI ===')
 for (t,) in d.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").fetchall(): say('%-16s %d' % (t, one('SELECT COUNT(*) FROM ' + t)))
 open(os.path.join(HERE, 'test_sonuclari.txt'), 'w', encoding='utf-8').write('\n'.join(log))
 open(os.path.join(HERE, 'akilli_tarim_v1_tam.sql'), 'w', encoding='utf-8').write('\n'.join(d.iterdump()))
+d.close(); src.close()
+os.replace(YENI, OUT)
+os.remove(SRC); os.rmdir(gecici)

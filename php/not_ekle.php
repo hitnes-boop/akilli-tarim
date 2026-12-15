@@ -1,24 +1,29 @@
 <?php
-// Danışman notu (POST: paylasim_id, metin); yalnızca paylaşımın danışmanı
+// Danışman notu (POST: parsel_id, metin) — yalnızca kendisine paylaşılan parsele
 declare(strict_types=1);
-require_once __DIR__ . '/yerlesim.php';
+require_once __DIR__ . '/paylasim.php';
 
 $k = rol_gerekli('Danışman');
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') { header('Location: danisman.php'); exit; }
 
-$id = filter_var($_POST['paylasim_id'] ?? null, FILTER_VALIDATE_INT);
-$st = db()->prepare('SELECT 1 FROM PAYLASIM WHERE paylasim_id = :i AND danisman_id = :d');
-$st->execute([':i' => is_int($id) ? $id : 0, ':d' => $k['id']]);
-if (!$st->fetchColumn()) {
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: danisman.php');
+    exit;
+}
+
+$pid = (int) filter_var($_POST['parsel_id'] ?? null, FILTER_VALIDATE_INT);
+$st = db()->prepare('SELECT paylasim_id FROM PAYLASIM WHERE parsel_id = ? AND danisman_id = ?');
+$st->execute([$pid, $k['id']]);
+$paylasim = $st->fetchColumn();
+if ($paylasim === false) {
     http_response_code(403);
-    exit('Bu parsel sizinle paylaşılmamış.');
+    exit('Bu parsele erişim yetkiniz yok.');
 }
 
 $metin = trim((string) ($_POST['metin'] ?? ''));
-if ($metin === '' || mb_strlen($metin) > 1000) {
-    header('Location: danisman.php?p=' . $id . '&hata=1');
+if ($metin === '' || mb_strlen($metin) > NOT_AZAMI) {
+    header('Location: danisman.php?id=' . $pid . '&hata=1');
     exit;
 }
-db()->prepare('INSERT INTO DANISMAN_NOTU (paylasim_id, metin) VALUES (:i, :m)')->execute([':i' => $id, ':m' => $metin]);
-header('Location: danisman.php?p=' . $id . '&tamam=1');
+db()->prepare('INSERT INTO DANISMAN_NOTU (paylasim_id, metin) VALUES (?, ?)')->execute([$paylasim, $metin]);
+header('Location: danisman.php?id=' . $pid);
 exit;

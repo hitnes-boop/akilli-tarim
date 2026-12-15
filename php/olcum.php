@@ -2,6 +2,7 @@
 // NDVI (uydu) ve toprak kartları: NDVI_OLCUM, TOPRAK_OLCUM, URUN tablolarından beslenir
 declare(strict_types=1);
 require_once __DIR__ . '/yerlesim.php';
+require_once __DIR__ . '/toprak_rapor.php';
 
 const SEVIYE = ['Düşük' => 1, 'Orta' => 2, 'Yüksek' => 3];
 // Ürün puanı ceza ağırlıkları (kaynak: FAO BEFS RA kataloğu kullanımı)
@@ -122,6 +123,43 @@ function urun_puanla(array $urun, array $olcum): array
     return [max(0, $puan), $not];
 }
 
+// Analiz raporu dosyasından ölçüm: yükleme formu ve onay öncesi önizleme
+function rapor_yukleme(int $pid): void
+{
+    $rapor = $_SESSION['rapor'] ?? null;
+    if ($rapor && $rapor['parsel_id'] !== $pid) $rapor = null;
+    $gizli = '<input type="hidden" name="parsel_id" value="' . $pid . '">';
+
+    echo '<h2 id="rapor" style="margin-top:14px">Analiz raporunu dosyadan yükle</h2>'
+       . '<form class="f" method="post" action="toprak_yukle.php" enctype="multipart/form-data">' . $gizli
+       . '<input type="hidden" name="islem" value="oku">'
+       . '<div class="sm"><a href="toprak_ornek.csv" download>Örnek dosyayı indirin</a>, laboratuvar raporundaki değerleri yazıp CSV olarak kaydedin.</div>'
+       . '<div><label for="dosya">Dosya (CSV)</label><input class="in" type="file" id="dosya" name="dosya" accept=".csv,text/csv" required style="width:100%"></div>'
+       . '<button class="btn g" type="submit" style="cursor:pointer">Dosyayı oku</button></form>';
+
+    $durum = $_GET['rapor'] ?? '';
+    if ($durum === 'tamam') echo '<div class="note ok" style="margin-top:6px">Rapordaki ölçüm kaydedildi.</div>';
+    if ($durum === 'var')   echo '<div class="note w" style="margin-top:6px">Bu rapor zaten kayıtlı; ikinci kez eklenmedi.</div>';
+    if (!$rapor) return;
+
+    if ($rapor['hatalar']) {
+        echo '<div class="note e" role="alert" style="margin-top:6px">Dosya kaydedilemez.<br>' . implode('<br>', array_map('h', $rapor['hatalar'])) . '</div>';
+        return;
+    }
+    echo '<div class="note w" style="margin-top:8px"><b>Önizleme</b> · henüz kaydedilmedi</div>'
+       . '<table><tr><th>Parametre</th><th>Dosyadaki değer</th><th>Kaydedilecek</th></tr>';
+    foreach ($rapor['satirlar'] as [$ad, $deger, $islem]) {
+        echo '<tr><td>' . h($ad) . '</td><td>' . h($deger) . '</td><td>' . h($islem) . '</td></tr>';
+    }
+    echo '</table><div class="sm">Sınır değerleri: ' . h(RAPOR_KAYNAK) . '</div>'
+       . '<div style="display:flex;gap:6px;margin-top:6px">';
+    foreach (['kaydet' => ['btn', 'Onayla ve kaydet'], 'vazgec' => ['btn g', 'Vazgeç']] as $islem => [$sinif, $etiket]) {
+        echo '<form method="post" action="toprak_yukle.php">' . $gizli . '<input type="hidden" name="islem" value="' . $islem . '">'
+           . '<button class="' . $sinif . '" type="submit" style="cursor:pointer">' . $etiket . '</button></form>';
+    }
+    echo '</div>';
+}
+
 function toprak_kartlari(array $parsel): void
 {
     $pid = (int) $parsel['parsel_id'];
@@ -142,12 +180,23 @@ function toprak_kartlari(array $parsel): void
            . '<option value="">—</option><option>Düşük</option><option>Orta</option><option>Yüksek</option></select></div>';
     }
     echo '</div><button class="btn" type="submit" style="text-align:center;cursor:pointer">Ölçümü kaydet</button>';
+    echo '<div class="sm" id="tahmin-not" style="margin-top:6px">Tahmini değerler getiriliyor…</div>';
+    echo '<script>(function(){var n=document.getElementById("tahmin-not");'
+       . 'fetch("toprak_tahmin.php?parsel_id=' . $pid . '").then(function(r){return r.json()}).then(function(d){'
+       . 'var s=[];if(d.ph!==null&&!ph.value){ph.value=String(d.ph).replace(".",",");s.push("pH "+d.ph+" (SoilGrids)")}'
+       . 'if(d.nem!==null&&!nem.value){nem.value=d.nem;s.push("nem %"+d.nem+" (Open-Meteo, son 30 gün)")}'
+       . 'if(s.length)yontem.value="Tahmini";'
+       . 'if(d.yeni&&!sessionStorage.getItem("tyenile"+' . $pid . ')){sessionStorage.setItem("tyenile"+' . $pid . ',"1");location.reload();return}'
+       . 'n.textContent=(s.length?"Tahmini olarak dolduruldu: "+s.join(", ")+". Değerleri düzeltebilir veya kendi ölçümünüzü yazabilirsiniz. ":"")+(d.notlar||[]).join(" ")'
+       . '}).catch(function(){n.textContent="Tahmini değerler getirilemedi; elle girin."})})();</script>';
     if (isset($_GET['hata'])) {
         echo '<div class="note e" role="alert">' . h($hata[$_GET['hata']] ?? 'Ölçüm kaydedilemedi.') . '</div>';
     } elseif (isset($_GET['tamam'])) {
         echo '<div class="note ok">Ölçüm kaydedildi.</div>';
     }
-    echo '</form><h2 style="margin-top:10px">Ölçüm geçmişi</h2>';
+    echo '</form>';
+    rapor_yukleme($pid);
+    echo '<h2 style="margin-top:10px">Ölçüm geçmişi</h2>';
 
     if (!$gecmis) {
         echo '<div class="sm">Henüz ölçüm girilmedi.</div>';

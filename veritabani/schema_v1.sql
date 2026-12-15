@@ -1,6 +1,6 @@
 -- ============================================================================
 -- AKILLI TARIM PLATFORMU - DÖNEM İÇİ VERİTABANI (v1.0 hedefi)
--- SQLite 3 | 16 tablo | 3NF | 3 görünüm | 3 tetikleyici | 9 indeks
+-- SQLite 3 | 19 tablo | 3NF | 3 görünüm | 3 tetikleyici | 9 indeks
 -- Kapsam: 21.12.2026 teslimine kadar kalan ~5 hafta. Gelişmiş 23 tablolu tasarım
 -- (faaliyet defteri, uyarı/günlük tabloları, il-ilçe tanımı, R*Tree) "ileri aşama" olarak ayrıca saklanır.
 -- Tablolar: KULLANICI, PARSEL, TOPRAK_OLCUM, NDVI_OLCUM, ONBELLEK, URUN, KALEM, EKIM, EKIM_GIDER,
@@ -223,3 +223,11 @@ CREATE TRIGGER tr_hasat_durum AFTER INSERT ON HASAT
 BEGIN
     UPDATE EKIM SET durum = 'Hasat edildi' WHERE ekim_id = NEW.ekim_id;
 END;
+
+-- İş takvimi
+CREATE TABLE IF NOT EXISTS GOREV (
+    gorev_id INTEGER PRIMARY KEY,
+    parsel_id INTEGER NOT NULL REFERENCES PARSEL(parsel_id) ON DELETE CASCADE,
+    tur TEXT NOT NULL, tarih TEXT NOT NULL, aciklama TEXT NOT NULL DEFAULT '',
+    yapildi INTEGER NOT NULL DEFAULT 0
+);

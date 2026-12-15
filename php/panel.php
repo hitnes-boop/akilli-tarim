@@ -3,6 +3,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/yerlesim.php';
 require_once __DIR__ . '/hava.php';
+require_once __DIR__ . '/gorev_ortak.php';
 
 $k = rol_gerekli('Çiftçi');
 
@@ -51,9 +52,18 @@ $ms = db()->prepare(
 );
 foreach ($parseller as $p) {
     $don = don_gunu(hava_oku((int) $p['parsel_id']));
-    if ($don) $uyarilar[] = ['e', 'Don', $p['parsel'] . ': ' . date_create($don['tarih'])->format('d.m.Y') . ' için en düşük ' . round((float) $don['min']) . ' °C.'];
+    if ($don) $uyarilar[] = ['e', 'Don', $p['parsel'] . ': ' . date_create($don['tarih'])->format('d.m.Y') . ' için en düşük ' . (int) round((float) $don['min']) . ' °C.'];
+    foreach (hava_oku((int) $p['parsel_id'])['gunler'] ?? [] as $g) {      // sıcak ve kuvvetli yağış: ilk gün yeter
+        if ($g['tarih'] < date('Y-m-d')) continue;
+        $gun = date_create($g['tarih'])->format('d.m.Y');
+        if ((float) $g['maks'] >= 35) { $uyarilar[] = ['w', 'Sıcak', $p['parsel'] . ': ' . $gun . ' günü ' . round((float) $g['maks']) . ' °C. Sulamayı sabah ya da akşam yapın.']; break; }
+        if ((float) $g['yagis'] >= 20) { $uyarilar[] = ['w', 'Kuvvetli yağış', $p['parsel'] . ': ' . $gun . ' günü ' . round((float) $g['yagis']) . ' mm. İlaçlama ve gübrelemeyi erteleyin.']; break; }
+    }
     $ms->execute([':p' => $p['parsel_id']]);
     if ($m = $ms->fetch()) $uyarilar[] = ['w', 'Münavebe', $p['parsel'] . ': ' . ($m['sezon_yil'] - 1) . ' ' . $m['onceki'] . ' → ' . $m['sezon_yil'] . ' ' . $m['urun'] . ' (ikisi de ' . $m['kategori'] . ').'];
+}
+foreach (yaklasan_gorevler((int) $k['id']) as $g) {
+    $uyarilar[] = [$g['tarih'] < date('Y-m-d') ? 'e' : 'w', 'İş', $g['parsel'] . ': ' . date_create($g['tarih'])->format('d.m.Y') . ' ' . $g['tur'] . ($g['aciklama'] !== '' ? ' (' . $g['aciklama'] . ')' : '')];
 }
 
 ?>

@@ -1,5 +1,5 @@
 <?php
-// parsel-ciz: prototip/parsel-ciz.html dosyasından dönüştürüldü 
+// parsel-ciz: prototip/parsel-ciz.html dosyasından dönüştürüldü (harita ve koordinat girişi)
 declare(strict_types=1);
 require_once __DIR__ . '/yerlesim.php';
 
@@ -11,6 +11,9 @@ const PARSEL_HATALARI = [
     'sinir' => 'Sınır geçerli bir GeoJSON Polygon olmalı.',
     'var'   => 'Bu adda bir parseliniz zaten var.',
 ];
+
+// İl → ilçeler (kaynak: turkiyeapi.dev, 13.12.2026'da indirildi)
+$iller = json_decode((string) file_get_contents(__DIR__ . '/il_ilce.json'), true) ?: [];
 ?>
 <!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Akıllı Tarım · Yeni Tarla</title><link rel="stylesheet" href="../prototip/assets/stil.css"><link rel="stylesheet" href="tam-ekran.css">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css"></head><body class=""><div class="app"><?php yan_menu($k, 'parsel-ciz'); ?>
@@ -20,10 +23,16 @@ const PARSEL_HATALARI = [
 <div class="card"><h2>Parsel bilgisi</h2>
 <form class="f" method="post" action="parsel_ekle.php">
 <div><label for="ad">Parsel adı</label><input class="in" id="ad" name="ad" required maxlength="80" style="width:100%"></div>
-<div><label for="il">İl</label><input class="in" id="il" name="il" style="width:100%"></div>
-<div><label for="ilce">İlçe</label><input class="in" id="ilce" name="ilce" style="width:100%"></div>
+<div><label for="il">İl</label><select class="in" id="il" name="il" style="width:100%"><option value="">İl seçin</option></select></div>
+<div><label for="ilce">İlçe</label><select class="in" id="ilce" name="ilce" style="width:100%" disabled><option value="">Önce il seçin</option></select>
+<div class="note w" id="konumHata" role="alert" style="display:none;margin-top:6px"></div></div>
 <div><div class="sm">Alan (kesin değer kayıtta sunucuda hesaplanır)</div>
 <b id="alan" style="font:bold 20px Georgia">—</b><div class="sm" id="koseSayisi">0 köşe</div></div>
+<div><label for="koordinat">Koordinatla çiz (her satıra bir köşe: enlem, boylam)</label>
+<textarea class="in" id="koordinat" rows="5" style="width:100%" placeholder="37.57000, 32.85000&#10;37.57000, 32.85370&#10;37.57300, 32.85370&#10;37.57300, 32.85000"></textarea>
+<div class="sm">Köşeleri tarlanın çevresini dolaşır sırayla yazın. Haritaya tıklayarak da çizebilirsiniz.</div>
+<button class="btn g" type="button" id="ciz" style="margin-top:6px;cursor:pointer">Haritada çiz</button>
+<div class="note e" id="koordinatHata" role="alert" style="display:none;margin-top:6px"></div></div>
 <div><label>Köşe listesi</label><div class="sm" id="koseListe">Haritada köşelere tıklayın (en az 3).</div></div>
 <input type="hidden" id="sinir" name="sinir_geojson">
 <div style="display:flex;gap:6px"><button class="btn g" type="button" id="geri" style="flex:1;cursor:pointer">Son köşeyi geri al</button>
@@ -40,6 +49,48 @@ const PARSEL_HATALARI = [
   L.control.layers({'Harita': osm, 'Uydu': uydu}).addTo(harita);
 
   var noktalar = [], isaretler = [], cokgen = null;
+
+  var iller = <?= json_encode($iller, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+  var ilSecim = document.getElementById('il'), ilceSecim = document.getElementById('ilce');
+  var konumlar = {}, konumSira = 0;   // aynı yer ikinci kez sorulmaz; geç gelen eski yanıt yok sayılır
+
+  function sirala(adlar) { return adlar.slice().sort(function (a, b) { return a.localeCompare(b, 'tr'); }); }
+  function secenekler(secim, ilkMetin, adlar) {
+    secim.innerHTML = '';
+    secim.add(new Option(ilkMetin, ''));
+    sirala(adlar).forEach(function (ad) { secim.add(new Option(ad, ad)); });
+  }
+
+  // Seçilen il ya da ilçeye kayar (konum: OpenStreetMap Nominatim)
+  function konumaGit(il, ilce) {
+    var sira = ++konumSira, hata = document.getElementById('konumHata');
+    hata.style.display = 'none';
+    if (!il) return;
+    var sorgu = (ilce && ilce !== 'Merkez' ? ilce + ', ' : '') + il;
+    function git(k) { if (sira === konumSira) harita.fitBounds([[+k[0], +k[2]], [+k[1], +k[3]]], {maxZoom: 13}); }
+    if (konumlar[sorgu]) return git(konumlar[sorgu]);
+    fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=tr&accept-language=tr&q=' + encodeURIComponent(sorgu))
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (sonuc) {
+        if (!sonuc.length) throw new Error('yok');
+        konumlar[sorgu] = sonuc[0].boundingbox;   // [güney, kuzey, batı, doğu]
+        git(konumlar[sorgu]);
+      })
+      .catch(function () {
+        if (sira !== konumSira) return;
+        hata.textContent = 'Konum bulunamadı; haritayı elle kaydırabilirsiniz.';
+        hata.style.display = '';
+      });
+  }
+
+  secenekler(ilSecim, 'İl seçin', Object.keys(iller));
+  ilSecim.addEventListener('change', function () {
+    var il = ilSecim.value;
+    secenekler(ilceSecim, il ? 'İlçe seçin' : 'Önce il seçin', il ? iller[il] : []);
+    ilceSecim.disabled = !il;
+    konumaGit(il, '');
+  });
+  ilceSecim.addEventListener('change', function () { konumaGit(ilSecim.value, ilceSecim.value); });
 
   // Alan: yerel düzlemsel yaklaşım (php/parsel_ekle.php ile aynı formül), dönüm = 1000 m²
   function alanDonum(p) {
@@ -68,17 +119,56 @@ const PARSEL_HATALARI = [
     document.getElementById('sinir').value = gecerli ? JSON.stringify({type: 'Polygon', coordinates: [halka]}) : '';
   }
 
+  function koseEkle(q) {
+    noktalar.push(q);
+    isaretler.push(L.circleMarker(q, {radius: 5, color: '#12281E', fillColor: '#E3A93B', fillOpacity: 1}).addTo(harita));
+  }
+  function temizle() {
+    noktalar = []; isaretler.forEach(function (m) { harita.removeLayer(m); }); isaretler = []; guncelle();
+  }
+
+  // "enlem, boylam" satırları. Nokta varsa ondalık ayraç noktadır, yoksa virgül (37,57 32,85)
+  function koordinatOku(metin) {
+    var sonuc = [];
+    var satirlar = metin.split(/[\n;]+/);
+    for (var i = 0; i < satirlar.length; i++) {
+      var satir = satirlar[i].replace(/^\s*\d+\)/, '').trim();   // köşe listesinden kopyalanan "1)" atılır
+      if (!satir) continue;
+      var sayilar = satir.match(satir.indexOf('.') >= 0 ? /-?\d+(\.\d+)?/g : /-?\d+(,\d+)?/g) || [];
+      var q = sayilar.map(function (v) { return parseFloat(v.replace(',', '.')); });
+      if (q.length !== 2 || Math.abs(q[0]) > 90 || Math.abs(q[1]) > 180) {
+        return {hata: (i + 1) + '. satır okunamadı. Örnek: 37.57000, 32.85000'};
+      }
+      sonuc.push(q);
+    }
+    var ilk = sonuc[0], son = sonuc[sonuc.length - 1];
+    if (sonuc.length > 3 && ilk[0] === son[0] && ilk[1] === son[1]) sonuc.pop();   // kapanış noktası
+    if (sonuc.length < 3) return {hata: 'En az 3 köşe yazın.'};
+    if (sonuc.length > 500) return {hata: 'En çok 500 köşe girilebilir.'};
+    if (alanDonum(sonuc) === 0) return {hata: 'Köşeler bir alan oluşturmuyor.'};
+    return {noktalar: sonuc};
+  }
+
+  document.getElementById('ciz').addEventListener('click', function () {
+    var r = koordinatOku(document.getElementById('koordinat').value);
+    var hata = document.getElementById('koordinatHata');
+    hata.style.display = r.hata ? '' : 'none';
+    hata.textContent = r.hata || '';
+    if (r.hata) return;
+    temizle();
+    r.noktalar.forEach(koseEkle);
+    guncelle();
+    harita.fitBounds(L.latLngBounds(noktalar), {padding: [30, 30]});
+  });
+
   harita.on('click', function (e) {
-    noktalar.push([e.latlng.lat, e.latlng.lng]);
-    isaretler.push(L.circleMarker(e.latlng, {radius: 5, color: '#12281E', fillColor: '#E3A93B', fillOpacity: 1}).addTo(harita));
+    koseEkle([e.latlng.lat, e.latlng.lng]);
     guncelle();
   });
   document.getElementById('geri').addEventListener('click', function () {
     if (noktalar.length) { noktalar.pop(); harita.removeLayer(isaretler.pop()); guncelle(); }
   });
-  document.getElementById('temizle').addEventListener('click', function () {
-    noktalar = []; isaretler.forEach(function (m) { harita.removeLayer(m); }); isaretler = []; guncelle();
-  });
+  document.getElementById('temizle').addEventListener('click', temizle);
 })();
 </script>
 </body></html>

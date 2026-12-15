@@ -39,11 +39,12 @@ function hava_guncelle(array $parsel): bool
     if (!$m) return false;
     $url = 'https://api.open-meteo.com/v1/forecast?' . http_build_query([
         'latitude' => round($m[0], 4), 'longitude' => round($m[1], 4),
-        'daily' => 'temperature_2m_min,temperature_2m_max,precipitation_sum',
+        'daily' => 'temperature_2m_min,temperature_2m_max,precipitation_sum,et0_fao_evapotranspiration',
         'timezone' => 'auto', 'forecast_days' => 7,
     ]);
-    $ham = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 6]]));
+    $ham = servis_kapali('hava') ? false : @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 6]]));
     $d = $ham !== false ? (json_decode($ham, true)['daily'] ?? null) : null;
+    if (!servis_kapali('hava')) servis_durumu('hava', is_array($d));
     if (!is_array($d) || empty($d['time'])) {
         $durum->execute([':d' => 'Önbellekte', ':s' => null, ':k' => $kid]);
         return false;
@@ -51,7 +52,7 @@ function hava_guncelle(array $parsel): bool
     $gunler = [];
     foreach ($d['time'] as $i => $t) {
         $gunler[] = ['tarih' => $t, 'min' => $d['temperature_2m_min'][$i] ?? null,
-                     'maks' => $d['temperature_2m_max'][$i] ?? null, 'yagis' => $d['precipitation_sum'][$i] ?? null];
+                     'maks' => $d['temperature_2m_max'][$i] ?? null, 'yagis' => $d['precipitation_sum'][$i] ?? null, 'et0' => $d['et0_fao_evapotranspiration'][$i] ?? null];
     }
     $st = db()->prepare('INSERT OR REPLACE INTO ONBELLEK (kaynak_id, parsel_id, anahtar, ham_json, cekilme_zamani) VALUES (:k, :p, :a, :j, :z)');
     $st->execute([':k' => $kid, ':p' => $parsel['parsel_id'], ':a' => HAVA_ANAHTAR,
@@ -88,6 +89,15 @@ function hava_kartlari(array $parsel): void
                . '</td><td class="num">' . $n($g['maks']) . '</td><td class="num">' . $n($g['yagis']) . '</td></tr>';
         }
         echo '</table>';
+    }
+    // Haftalık su dengesi: referans bitki su tüketimi (ET0, FAO-56) − yağış. 1 mm × 1 dönüm = 1 m³
+    $et0 = array_filter(array_column($hava['gunler'] ?? [], 'et0'), fn($v) => $v !== null);
+    if ($et0) {
+        $yagis = (float) array_sum(array_column($hava['gunler'], 'yagis'));
+        $acik = max(0, array_sum($et0) - $yagis);
+        echo '<div class="note' . ($acik > 0 ? ' w' : ' ok') . '" style="margin-top:8px"><b>Haftalık sulama ihtiyacı:</b> ' . ($acik > 0 ? 'yaklaşık ' . $n($acik) . ' mm' : '')
+           . ($acik > 0 ? ' (bu parsel için ' . $n($acik * (float) $parsel['alan_da']) . ' m³ su)' : 'yok, yağış yeterli')
+           . '.<div class="sm">Referans su tüketimi ' . $n(array_sum($et0)) . ' mm, yağış ' . $n($yagis) . ' mm. Ürünün gelişme dönemine göre gerçek ihtiyaç farklı olur.</div></div>';
     }
     echo '<form method="post" action="hava_guncelle.php" style="margin-top:10px"><input type="hidden" name="parsel_id" value="' . $pid . '">'
        . '<button class="btn s" type="submit">Havayı güncelle</button></form>';

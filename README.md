@@ -20,9 +20,9 @@ Hesaplamalar tahmindir, garanti verilmez; gübre dozu önerilmez. Her veri kayna
 | Modül | Sayfalar | Tablolar |
 |---|---|---|
 | M1 Parsel ve Kullanıcı Yönetimi | `panel.php`, `parsel-ciz.php`, `parsel_ekle.php`, `parsel_sil.php`, `oturum.php` | KULLANICI, PARSEL |
-| M2 Gözlem ve Ürün Önerisi | `detay-uydu.php`, `detay-toprak.php`, `olcum.php`, `toprak_ekle.php` | TOPRAK_OLCUM, NDVI_OLCUM, ONBELLEK, URUN |
+| M2 Gözlem ve Ürün Önerisi | `detay-uydu.php`, `detay-toprak.php`, `olcum.php`, `toprak_ekle.php`, `toprak_yukle.php` | TOPRAK_OLCUM, NDVI_OLCUM, ONBELLEK, URUN |
 | M3 Ekim, Gider, Hasat ve Kâr | `ekim.php`, `maliyet.php` | EKIM, EKIM_GIDER, KALEM, HASAT |
-| M4 Kaynak Yönetimi ve Danışman Paylaşımı | `kaynaklar.php`, `danisman.php` | KAYNAK, FIYAT, VERIM, TOHUM_CESIDI, PAYLASIM, DANISMAN_NOTU |
+| M4 Kaynak Yönetimi ve Danışman Paylaşımı | `kaynaklar.php`, `csv_ice_aktar.php`, `danisman.php`, `paylas.php`, `not_ekle.php` | KAYNAK, FIYAT, VERIM, TOHUM_CESIDI, PAYLASIM, DANISMAN_NOTU |
 
 Giriş, kayıt ve raporlar (`raporlar.php`) modül sayısına dahil değildir. Her sayfanın tek sahibi vardır.
 
@@ -40,12 +40,11 @@ Proje 8 haftalıktır (26.10–21.12.2026). Tasarım çıktıları 02.11.2026'da
 | Ana sayfa: parsel listesi | Çalışıyor |
 | Haritada parsel çizme, alan hesabı, kaydetme, silme | Çalışıyor |
 | NDVI zaman serisi, 7 günlük hava, tahmini toprak (veritabanından) | Çalışıyor |
-| Toprak ölçümü ekleme, ürün uygunluk puanı | Çalışıyor |
-| Ekim, gider, hasat, tahmini ve gerçekleşen kâr, senaryolar | Çalışıyor |
-| Parsel raporu ve gider–kâr raporu (yazdırma, CSV) | Çalışıyor |
-| Verim ve gider dağılımı grafikleri | Planlandı (Hafta 7) |
-| Kaynak durumu, CSV içe aktarma | Planlandı (Hafta 7) |
-| Parsel paylaşımı ve danışman notu | Planlandı (Hafta 7) |
+| Toprak ölçümü ekleme (elle ya da CSV rapordan), ürün uygunluk puanı | Çalışıyor |
+| Ekim ve hasat kaydı, maliyet ve kâr | Prototip ekranı, veritabanına bağlanacak (Hafta 6–7) |
+| Raporlar, CSV dışa aktarma, grafikler | Planlandı (Hafta 7) |
+| Kaynak durumu, tohum kartları, CSV içe aktarma (yalnızca Danışman) | Çalışıyor |
+| Parsel paylaşımı (rapor sayfasından) ve danışman notu | Çalışıyor |
 
 ## Klasör yapısı
 

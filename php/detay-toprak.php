@@ -15,9 +15,10 @@ $parsel = parsel_sec($k);
   <span class="sm">Laboratuvar ölçümü yoksa tahmin olarak kaydedilir.</span>
   <?php $sv = $_GET['servis'] ?? ''; $ph = is_numeric($_GET['ph'] ?? null) ? number_format((float) $_GET['ph'], 1, ',', '') : '';
   if ($sv === 'tamam'): ?><div class="note ok">Tahmini pH <?= h($ph) ?> kaydedildi.</div>
+  <?php elseif ($sv === 'onbellek'): ?><div class="note w">SoilGrids şu an yanıt vermiyor; bu parselin son SoilGrids değeri olan pH <?= h($ph) ?> tahmin olarak kaydedildi.</div>
   <?php elseif ($sv === 'lab'): ?><div class="note w">SoilGrids tahmini pH <?= h($ph) ?>. Laboratuvar ölçümünüz olduğu için kaydedilmedi.</div>
   <?php elseif ($sv === 'bos'): ?><div class="note w">Bu konum için SoilGrids tahmini yok.</div>
-  <?php elseif ($sv === 'hata'): ?><div class="note e">SoilGrids’e ulaşılamadı.</div><?php endif; ?>
+  <?php elseif (strncmp($sv, 'hata', 4) === 0): ?><div class="note e">SoilGrids şu an hizmet vermiyor<?= preg_match('/^hata(\d{3})$/', $sv, $mk) ? ' (hata kodu ' . $mk[1] . ')' : '' ?>. Bu dış servisin geçici sorunudur; bir süre sonra tekrar deneyin veya pH değerini aşağıdaki formdan elle girin.</div><?php endif; ?>
 </div>
 <?php toprak_kartlari($parsel); oneri_karti($parsel); ?>
 </div></div></div>

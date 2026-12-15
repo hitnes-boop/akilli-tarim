@@ -61,6 +61,14 @@ $toplam_da = array_sum(array_map(fn($r) => (float) $r['tutar'], $kalemler));
       <tr><td>Dönüm başına gider</td><td class="num"><?= tl($toplam_da) ?></td></tr>
       <tr><td>Toplam gider (<?= sayi((float) $secili['alan_da']) ?> dönüm)</td><td class="num"><?= tl($secili['toplam_gider_tl']) ?></td></tr>
       <tr><td>Tahmini gelir</td><td class="num"><?= tl($secili['tahmini_gelir_tl']) ?></td></tr>
+      <?php // Başabaş verimi: dönüm gideri ÷ kg fiyatı (çiftçinin tahmini yoksa son kayıtlı fiyat)
+      $fs = db()->prepare('SELECT COALESCE((SELECT t.fiyat_tl_ton FROM EKIM_TAHMIN t WHERE t.ekim_id = e.ekim_id),
+          (SELECT f.fiyat_tl_ton FROM FIYAT f WHERE f.urun_id = e.urun_id ORDER BY f.tarih DESC, f.fiyat_id DESC LIMIT 1)) FROM EKIM e WHERE e.ekim_id = ?');
+      $fs->execute([$secili['ekim_id']]);
+      $fiyat = (float) $fs->fetchColumn();
+      if ($fiyat > 0 && $toplam_da > 0): ?>
+      <tr><td>Başabaş verimi (zarar etmemek için)</td><td class="num"><?= sayi($toplam_da / ($fiyat / 1000), 0) ?> kg/dönüm</td></tr>
+      <?php endif; ?>
       <tr><td><b>Tahmini kâr</b></td><td class="num"><b><?= $toplam_da > 0 ? tl($secili['tahmini_kar_tl']) : 'gider girilmedi' ?></b></td></tr>
     </table>
     <?php if ($secili['hasat_tarihi'] !== null):

@@ -8,6 +8,16 @@ const IKLIM_ANAHTAR = 'iklim-aylik-5yil';
 // Güzün ekilip yazın hasat edilen ürünler: Ekim–Haziran yağışından yararlanır
 const GUZLUK = ['Buğday', 'Arpa', 'Yulaf', 'Çavdar', 'Kanola'];
 const SU_CEZASI = 50;   // yağışın tamamı eksik olsaydı düşülecek puan
+// Ürün–toprak bünyesi uyumsuzluğu (genel agronomi bilgisi; laboratuvar tahlilinin yerini tutmaz)
+const BUNYE_CEZASI = 20;
+const BUNYE_KOTU = [
+    'Buğday' => ['Kum', 'Tınlı kum'], 'Arpa' => ['Kum', 'Tınlı kum'], 'Yulaf' => ['Kum', 'Tınlı kum'], 'Çavdar' => ['Kum'],
+    'Kanola' => ['Kum', 'Tınlı kum', 'Kil'], 'Mısır' => ['Kum', 'Tınlı kum'], 'Pamuk' => ['Kum', 'Tınlı kum'],
+    'Ayçiçeği' => ['Kum', 'Kil', 'Siltli kil'], 'Soya' => ['Kum', 'Kil'], 'Şeker pancarı' => ['Kum', 'Tınlı kum', 'Kil'],
+    'Patates' => ['Kil', 'Siltli kil', 'Kumlu kil'], 'Soğan' => ['Kil', 'Siltli kil', 'Kumlu kil'],
+    'Kuru fasulye' => ['Kum', 'Kil', 'Siltli kil', 'Kumlu kil'], 'Domates' => ['Kum', 'Kil'],
+    'Yonca' => ['Kum', 'Kil', 'Siltli kil'], 'Çeltik' => ['Kum', 'Tınlı kum', 'Kumlu tın'],
+];
 const AYLAR = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 
 // ['sicaklik' => 12 aylık ortalama °C, 'aylik_yagis' => 12 aylık mm, 'yagis' => yıllık mm]; bir kez çekilir, önbellekte kalır
@@ -19,7 +29,7 @@ function iklim_al(array $parsel): ?array
     if ($j = json_decode((string) $st->fetchColumn(), true)) return $j;
 
     $m = parsel_merkezi((string) $parsel['sinir_geojson']);
-    if (!$m) return null;
+    if (!$m || servis_kapali('iklim')) return null;
     $son = (int) date('Y') - 1;
     $url = 'https://archive-api.open-meteo.com/v1/archive?' . http_build_query([
         'latitude' => round($m[0], 4), 'longitude' => round($m[1], 4),
@@ -28,6 +38,7 @@ function iklim_al(array $parsel): ?array
     ]);
     $ham = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 12]]));
     $d = $ham !== false ? (json_decode($ham, true)['daily'] ?? null) : null;
+    servis_durumu('iklim', !empty($d['time']));
     if (empty($d['time'])) return null;
 
     $t = array_fill(0, 12, []);
@@ -103,9 +114,21 @@ function oneri_karti(array $parsel): void
     if (!$olcum) echo '<div class="note w">Toprak ölçümü yok; sıralama yalnızca iklime göre. Yukarıdan ölçüm girin ya da tahmini pH getirin.</div>';
     if (!$iklim && !$olcum) { echo '</div>'; return; }
 
-    $il = trim((string) ($parsel['il'] ?? ''));
-    $vs = db()->prepare("SELECT v.verim_kg_da, v.il, v.yil, k.ad AS kaynak FROM VERIM v JOIN KAYNAK k ON k.kaynak_id = v.kaynak_id WHERE v.urun_id = :u AND v.il IN (:il, 'Türkiye') ORDER BY v.il = 'Türkiye', v.yil DESC LIMIT 1");
-    $fs = db()->prepare('SELECT f.fiyat_tl_ton, k.ad AS kaynak FROM FIYAT f JOIN KAYNAK k ON k.kaynak_id = f.kaynak_id WHERE f.urun_id = :u ORDER BY f.tarih DESC, f.fiyat_id DESC LIMIT 1');
+    // Bu parselde daha önce ekilmiş ürünler: gerçek hasat verimi ve gerçekleşen kâr (yoksa boş bırakılır)
+    $gecmis = [];
+    $gs = db()->prepare("SELECT u.ad AS urun, e.sezon_yil, h.miktar_kg, k.gerceklesen_kar_tl FROM EKIM e JOIN URUN u ON u.urun_id = e.urun_id
+                          LEFT JOIN HASAT h ON h.ekim_id = e.ekim_id LEFT JOIN v_ekim_kar k ON k.ekim_id = e.ekim_id
+                          WHERE e.parsel_id = ? ORDER BY e.sezon_yil DESC");
+    $gs->execute([$pid]);
+    foreach ($gs->fetchAll() as $r) $gecmis[$r['urun']][] = $r;
+    $alan = (float) $parsel['alan_da'];
+    // Toprak analizi (SoilGrids, önbellekten): bünye ve organik karbon
+    $sg = soilgrids_onbellek($pid);
+    $bunye = $sg ? toprak_bunye($sg['kil'] !== null ? (float) $sg['kil'] : null, $sg['kum'] !== null ? (float) $sg['kum'] : null, $sg['silt'] !== null ? (float) $sg['silt'] : null) : null;
+    $vi = db()->prepare("SELECT v.verim_kg_da, v.il, v.yil, k.ad AS kaynak FROM VERIM v JOIN KAYNAK k ON k.kaynak_id = v.kaynak_id
+                          WHERE v.urun_id = :u AND v.il IN (:il, 'Türkiye') ORDER BY v.il = 'Türkiye', v.yil DESC LIMIT 1");
+    $ilAd = trim((string) ($parsel['il'] ?? ''));
+
     $liste = [];
     foreach (db()->query('SELECT u.*, i.sic_opt_min, i.sic_opt_max, i.sic_min, i.sic_max, i.yagis_opt_min, i.yagis_min, i.gun_min
                             FROM URUN u LEFT JOIN URUN_IKLIM i ON i.urun_id = u.urun_id')->fetchAll() as $u) {
@@ -115,32 +138,77 @@ function oneri_karti(array $parsel): void
             $puan = max(0, $puan - $ceza);
             $not = array_merge($iklimNot, $not);
         }
-        $vs->execute([':u' => $u['urun_id'], ':il' => $il]);
-        $v = $vs->fetch();
-        $fs->execute([':u' => $u['urun_id']]);
-        $fr = $fs->fetch();
-        $f = $fr ? (float) $fr['fiyat_tl_ton'] : null;
-        $gelir = $v && $f ? (float) $parsel['alan_da'] * $v['verim_kg_da'] * $f / 1000 : null;
-        $liste[] = ['ad' => $u['ad'], 'puan' => $puan, 'not' => $not, 'verim' => $v, 'gelir' => $gelir, 'fiyat' => $f,
-                    'vtur' => veri_turu($v['kaynak'] ?? ''), 'ftur' => veri_turu($fr['kaynak'] ?? '')];
+        if ($bunye && isset(BUNYE_KOTU[$u['ad']])) {
+            if (in_array($bunye, BUNYE_KOTU[$u['ad']], true)) { $puan = max(0, $puan - BUNYE_CEZASI); $not[] = 'toprak bünyesi (' . mb_strtolower($bunye) . ') uygun değil: −' . BUNYE_CEZASI . ' puan'; }
+            else $not[] = 'bünye uygun (' . mb_strtolower($bunye) . ')';
+        }
+        $vi->execute([':u' => $u['urun_id'], ':il' => $ilAd]);
+        $bolge = $vi->fetch() ?: null;
+        // Yedek model: Türkiye ortalama veriminin iklim/toprak uygunluğuyla ölçeklenmiş aralığı (yapay zekâ değildir)
+        $vm = db()->prepare("SELECT verim_kg_da FROM VERIM WHERE urun_id = ? AND il = 'Türkiye' ORDER BY yil DESC LIMIT 1");
+        $vm->execute([$u['urun_id']]);
+        $taban = $vm->fetchColumn();
+        $model = $taban !== false && $puan >= 30 ? ['min' => (float) $taban * $puan / 100 * 0.75, 'max' => (float) $taban * min(1.0, $puan / 100 + 0.1)] : null;
+        $liste[] = ['ad' => $u['ad'], 'puan' => $puan, 'not' => $not, 'model' => $model, 'veri_var' => $taban !== false, 'bolge' => $bolge];
     }
-    // önce uygunluk, eşitlikte tahmini gelir
-    usort($liste, fn($a, $b) => [$b['puan'], $b['gelir'] ?? -1, $a['ad']] <=> [$a['puan'], $a['gelir'] ?? -1, $b['ad']]);
+    usort($liste, fn($a, $b) => [$b['puan'], $a['ad']] <=> [$a['puan'], $b['ad']]);
 
+    $yz = yz_onbellek($pid, $sulu);
+    if ($sg && ($bunye || $sg['soc'] !== null)) {
+        echo '<div class="note" style="margin-bottom:8px"><b>Toprak analizi (SoilGrids, 0–30 cm):</b> '
+           . ($bunye ? h($bunye) . ' bünye (kil %' . sayi((float) $sg['kil'], 0) . ', kum %' . sayi((float) $sg['kum'], 0) . ', silt %' . sayi((float) $sg['silt'], 0) . ')' : '')
+           . ($sg['soc'] !== null ? ($bunye ? ', ' : '') . 'organik karbon ' . sayi((float) $sg['soc'], 1) . ' g/kg' . ((float) $sg['soc'] < 10 ? ' (düşük; organik gübre ve anız bırakma önerilir)' : '') : '')
+           . '. Sıralama bu analize göre yapıldı.</div>';
+    } elseif (!$olcum) {
+        echo '<div class="note w">Toprak analizi henüz alınmadı; yukarıdaki toprak formu açılınca otomatik getirilir.</div>';
+    }
+    $yzAnahtarVar = yz_anahtar() !== null;
     if ($iklim) echo '<div class="sm" style="margin-bottom:8px">Parsel konumu: yıllık yağış ' . sayi((float) $iklim['yagis'], 0)
         . ' mm, aylık ortalama sıcaklık ' . sayi((float) min($iklim['sicaklik']), 0) . ' ile ' . sayi((float) max($iklim['sicaklik']), 0) . ' °C (son 5 yıl).</div>';
     $sec = fn(bool $s, string $etiket): string => '<a class="btn' . ($sulu === $s ? '' : ' g') . '" href="' . basename($_SERVER['SCRIPT_NAME']) . '?id=' . $pid . ($s ? '&sulama=1' : '') . '">' . $etiket . '</a> ';
     echo '<div style="margin-bottom:10px">' . $sec(false, 'Susuz (yağışa dayalı)') . $sec(true, 'Sulayabiliyorum') . '</div>';
-    echo '<table><tr><th>Ürün</th><th class="num">Uygunluk</th><th class="num">Verim (kg/dönüm)</th><th class="num">Fiyat (TL/ton)</th><th class="num">Tahmini gelir</th><th>Gerekçe</th></tr>';
+    echo '<div style="margin-bottom:10px"><button class="btn" id="yz-dugme" type="button" style="cursor:pointer"' . ($iklim && $yzAnahtarVar ? '' : ' disabled') . '>'
+       . ($yz ? 'Yapay zekâ tahminini yenile' : 'Yapay zekâ ile verim tahmini al') . '</button> <span class="sm" id="yz-not">'
+       . ($yz ? 'Son tahmin: ' . h(tarih_tr(substr($yz['zaman'], 0, 10))) : ($yzAnahtarVar ? 'Bu parsel için henüz tahmin alınmadı; şimdilik tahmini model gösteriliyor.' : 'Yapay zekâ henüz etkin değil; tahmini model gösteriliyor.')) . '</span></div>';
+    echo '<table><tr><th>Ürün</th><th class="num">Uygunluk</th><th>Gerçek veri (parsel geçmişi ve bölge)</th><th>Tahmini verim</th><th>Gerekçe</th></tr>';
     foreach ($liste as $s) {
-        $verim = $s['verim']
-            ? sayi((float) $s['verim']['verim_kg_da'], 0) . '<div class="sm">' . h($s['verim']['il']) . ' ' . (int) $s['verim']['yil'] . '</div>'
-            : '<span class="sm">veri yok</span>';
-        $gelir = $s['gelir'] !== null ? '<b>' . sayi($s['gelir'], 0) . ' TL</b>' : '<span class="sm">' . ($s['verim'] ? 'fiyat yok' : 'veri yok') . '</span>';
+        if (!empty($gecmis[$s['ad']])) {
+            $g = '';
+            foreach ($gecmis[$s['ad']] as $r) {
+                $g .= '<div><b>' . (int) $r['sezon_yil'] . ':</b> ';
+                if ($r['miktar_kg'] !== null && $alan > 0) {
+                    $g .= sayi((float) $r['miktar_kg'] / $alan, 0) . ' kg/dönüm';
+                    if ($r['gerceklesen_kar_tl'] !== null) $g .= ', ' . ((float) $r['gerceklesen_kar_tl'] >= 0 ? 'kâr ' : 'zarar ') . sayi(abs((float) $r['gerceklesen_kar_tl']), 0) . ' TL';
+                } else $g .= 'ekildi, hasat girilmedi';
+                $g .= '</div>';
+            }
+        } else $g = '<span class="sm">Bu parselde ekilmedi</span>';
+        $g .= $s['bolge']
+            ? '<div class="sm">' . h($s['bolge']['il']) . ' ' . (int) $s['bolge']['yil'] . ': <b>' . sayi((float) $s['bolge']['verim_kg_da'], 0) . '</b> kg/dönüm<br>' . (preg_match('/TAHMİN|Haber/u', $s['bolge']['kaynak']) ? veri_turu($s['bolge']['kaynak']) : h($s['bolge']['kaynak'])) . '</div>'
+            : '<div class="sm">Kayıtlı verim verisi yok</div>';
+        $t = $yz['urunler'][$s['ad']] ?? null;
+        if ($t) {
+            $yzh = $t['max'] <= 0 ? '<span class="sm">Önerilmez</span>'
+                 : '<b>' . sayi($t['min'], 0) . '–' . sayi($t['max'], 0) . '</b> kg/dönüm<div class="sm">parsel: ' . sayi($t['min'] * $alan / 1000, 1) . '–' . sayi($t['max'] * $alan / 1000, 1) . ' ton</div>';
+            $yzh .= ' <span class="chip' . ($t['guven'] === 'yüksek' ? '' : ($t['guven'] === 'orta' ? ' w' : ' e')) . '">güven: ' . h($t['guven']) . '</span>'
+                  . ($t['not'] !== '' ? '<div class="sm">' . h($t['not']) . '</div>' : '');
+        } elseif ($s['model']) {
+            $yzh = '<b>' . sayi($s['model']['min'], 0) . '–' . sayi($s['model']['max'], 0) . '</b> kg/dönüm<div class="sm">parsel: ' . sayi($s['model']['min'] * $alan / 1000, 1) . '–' . sayi($s['model']['max'] * $alan / 1000, 1) . ' ton</div>'
+                  . ' <span class="chip w">tahmini model</span>';
+        } else $yzh = '<span class="sm">' . ($s['veri_var'] ? 'Önerilmez (uygunluk düşük)' : 'Veri yok') . '</span>';
         echo '<tr><td><b>' . h($s['ad']) . '</b></td><td class="num"><span class="chip' . ($s['puan'] >= 80 ? '' : ($s['puan'] >= 50 ? ' w' : ' e')) . '">%' . $s['puan'] . '</span></td>'
-           . '<td class="num">' . $verim . $s['vtur'] . '</td><td class="num">' . ($s['fiyat'] ? sayi($s['fiyat'], 0) . $s['ftur'] : '<span class="sm">yok</span>') . '</td><td class="num">' . $gelir . '</td><td class="sm">' . h(implode('; ', $s['not'])) . '</td></tr>';
+           . '<td>' . $g . '</td><td>' . $yzh . '</td><td class="sm">' . h(implode('; ', $s['not'])) . '</td></tr>';
     }
-    echo '</table><div class="sm" style="margin-top:8px">Gelir = alan × ortalama verim × son kayıtlı fiyat; giderler düşülmemiştir ve garanti değildir. '
-       . 'Verim, ilinize ait kayıt yoksa Türkiye ortalamasıdır. "Piyasa haberi" resmî olmayan, "tahmini" kaynağı olmayan yaklaşık değerdir. Kaynaklar: Open-Meteo, FAO ECOCROP, FAO ve TEPGE verim verisi.</div>';
+    echo '</table><div class="sm" style="margin-top:8px">Bu parselde ekilmemiş ürünler için verim, fiyat, gelir ve kâr/zarar gösterilmez; çünkü parselin gerçek verisi yoktur. '
+       . '"Tahmini model": Türkiye ortalama veriminin, parselin iklim ve toprak uygunluğuyla küçültülmüş aralığıdır; yapay zekâ değildir. Yapay zekâ tahmini (Claude) etkinse onun aralığı gösterilir. İkisi de yaklaşık değerdir, garanti değildir. '
+       . 'Uygunluk puanı Open-Meteo iklim verisi ve FAO ECOCROP isteklerine dayanır.</div>';
+    echo '<script>(function(){var d=document.getElementById("yz-dugme"),n=document.getElementById("yz-not");d.onclick=function(){d.disabled=true;n.textContent="Yapay zekâ tahmini hazırlanıyor (yarım dakika sürebilir)…";'
+       . 'var f=new URLSearchParams({parsel_id:"' . $pid . '",sulama:"' . ($sulu ? '1' : '0') . '"});'
+       . 'fetch("yz_tahmin.php",{method:"POST",body:f}).then(function(r){return r.json()}).then(function(j){if(j.ok)location.reload();else{n.textContent=j.hata;d.disabled=false}})'
+       . '.catch(function(){n.textContent="Tahmin alınamadı.";d.disabled=false})};'
+       . '})();</script>';
     echo '<div style="margin-top:8px"><a class="btn" href="ekim.php?id=' . $pid . '">Ekim planla →</a></div></div>';
 }
+
+require_once __DIR__ . '/yz_ortak.php';   // oneri_karti için YZ önbelleği
+require_once __DIR__ . '/toprak_ortak.php';   // oneri_karti için toprak analizi önbelleği

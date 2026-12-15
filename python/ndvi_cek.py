@@ -21,7 +21,7 @@ from rasterio.windows import Window, from_bounds
 KATALOG = "https://earth-search.aws.element84.com/v1/search"
 GUN_ARALIGI = 120          # son kaç güne bakılacak
 EN_COK_GORUNTU = 4         # kaç farklı tarih kaydedilecek
-SURE_SINIRI = 70           # saniye
+SURE_SINIRI = 25           # saniye
 BULUT_SINIFLARI = [0, 1, 3, 8, 9, 10, 11]   # SCL: veri yok, bozuk, gölge, bulut, sirrus, kar
 
 

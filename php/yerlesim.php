@@ -12,6 +12,7 @@ const ALT_SAYFALAR = [
     'ekim'         => 'Ekim ve hasat',
     'maliyet'      => 'Maliyet ve kâr',
     'raporlar'     => 'Raporlar',
+    'gorevler'     => 'İş takvimi',
 ];
 
 function sayi(?float $v, int $ondalik = 1): string

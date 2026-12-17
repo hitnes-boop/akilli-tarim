@@ -40,7 +40,7 @@ $toplam_da = array_sum(array_map(fn($r) => (float) $r['tutar'], $kalemler));
 <!doctype html>
 <html lang="tr">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="simge.svg">
 <title><?= h(UYGULAMA_ADI) ?> · Maliyet</title>
 <link rel="stylesheet" href="../prototip/assets/stil.css">
 <link rel="stylesheet" href="tam-ekran.css">
@@ -109,7 +109,8 @@ $toplam_da = array_sum(array_map(fn($r) => (float) $r['tutar'], $kalemler));
   </div>
 </div>
 <?php senaryo_karti($secili, $parsel['il'] ?? null, (float) $toplam_da); ?>
-<?php oneri_karti($parsel); ?>
+<div class="card" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+  <span>Bu tarla için hangi ürünün daha uygun olduğunu görmek ister misiniz?</span><a class="btn g" href="detay-toprak.php?id=<?= $pid ?>">Ürün karşılaştırmasını aç</a></div>
 <?php grafik_kartlari((int) $secili['urun_id'], $secili['urun'], $parsel['il'] ?? null, $kalemler); ?>
 <?php endif; ?>
 </div></div></div></body></html>

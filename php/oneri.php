@@ -237,7 +237,7 @@ function oneri_tahmin_hucresi(array $s, ?array $yz, float $alan): string
 function oneri_yz_betigi(int $pid, bool $sulu): string
 {
     return '<script>(function(){var d=document.getElementById("yz-dugme"),n=document.getElementById("yz-not");d.onclick=function(){d.disabled=true;n.textContent="Yapay zekâ tahmini hazırlanıyor (yarım dakika sürebilir)…";'
-         . 'var f=new URLSearchParams({parsel_id:"' . $pid . '",sulama:"' . ($sulu ? '1' : '0') . '"});'
+         . 'var f=new URLSearchParams({csrf:"' . ($_SESSION['csrf'] ?? '') . '",parsel_id:"' . $pid . '",sulama:"' . ($sulu ? '1' : '0') . '"});'
          . 'fetch("yz_tahmin.php",{method:"POST",body:f}).then(function(r){return r.json()}).then(function(j){if(j.ok)location.reload();else{n.textContent=j.hata;d.disabled=false}})'
          . '.catch(function(){n.textContent="Tahmin alınamadı.";d.disabled=false})};'
          . '})();</script>';
@@ -251,7 +251,7 @@ function oneri_karti(array $parsel): void
     $sulu = ($_GET['sulama'] ?? '') === '1';
     echo '<div class="card"><h2>Bu tarlaya ne ekilmeli? Tüm ürünlerin karşılaştırması</h2>';
     if (!$iklim) echo '<div class="note w">Konumun iklim verisi alınamadı (internet gerekli). Sayfayı yenileyin.</div>';
-    if (!$olcum) echo '<div class="note w">Toprak ölçümü yok; sıralama yalnızca iklime göre. Yukarıdan ölçüm girin ya da tahmini pH getirin.</div>';
+    if (!$olcum) echo '<div class="note w">Toprak ölçümü henüz kaydedilmedi; pH puana katılmıyor. Ölçüm girin ya da tahmini pH getirin.</div>';
     if (!$iklim && !$olcum) { echo '</div>'; return; }
 
     $alan = (float) $parsel['alan_da'];
@@ -267,7 +267,7 @@ function oneri_karti(array $parsel): void
 
     echo '<table><tr><th>Ürün</th><th class="num">Uygunluk</th><th>Gerçek veri (parsel geçmişi ve bölge)</th><th>Tahmini verim</th><th>Gerekçe</th></tr>';
     foreach ($liste as $s) {
-        echo '<tr><td><b>' . h($s['ad']) . '</b></td><td class="num"><span class="chip' . ($s['puan'] >= 80 ? '' : ($s['puan'] >= 50 ? ' w' : ' e')) . '">%' . $s['puan'] . '</span></td>'
+        echo '<tr><td><b>' . h($s['ad']) . '</b></td><td class="num"><span class="chip' . ($s['puan'] >= 80 ? '' : ($s['puan'] >= 50 ? ' w' : ' e')) . '">%' . $s['puan'] . '</span><div class="bar puan"><i style="width:' . (int) $s['puan'] . '%"></i></div></td>'
            . '<td>' . oneri_gercek_veri_hucresi($s, $gecmis, $alan) . '</td><td>' . oneri_tahmin_hucresi($s, $yz, $alan) . '</td><td class="sm">' . h(implode('; ', $s['not'])) . '</td></tr>';
     }
     echo '</table><div class="sm" style="margin-top:8px">Bu parselde ekilmemiş ürünler için verim, fiyat, gelir ve kâr/zarar gösterilmez; çünkü parselin gerçek verisi yoktur. '

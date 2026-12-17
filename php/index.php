@@ -18,12 +18,13 @@ const KAYIT_HATALARI = [
     'var'        => 'Bu e-posta ile zaten bir hesap var.',
 ];
 $giris_hata = isset($_GET['hata']);
+$giris_mesaji = ($_GET['hata'] ?? '') === 'kilit' ? 'Çok fazla yanlış deneme. 15 dakika sonra tekrar deneyin.' : 'E-posta veya parola hatalı. Tekrar deneyin.';
 $kayit_hata = KAYIT_HATALARI[$_GET['kayit_hata'] ?? ''] ?? null;
 ?>
 <!doctype html>
 <html lang="tr">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="simge.svg">
 <title><?= h(UYGULAMA_ADI) ?> · Giriş</title>
 <link rel="stylesheet" href="../prototip/assets/stil.css">
 <link rel="stylesheet" href="tam-ekran.css">
@@ -34,11 +35,12 @@ $kayit_hata = KAYIT_HATALARI[$_GET['kayit_hata'] ?? ''] ?? null;
     <div class="logo"><i></i><?= h(UYGULAMA_ADI) ?></div>
     <h1 style="margin-top:80px;font-size:26px">Toprağını tanı, ona göre ek.</h1>
     <p style="color:#D5E0D8;font-size:13px">Parselini çiz; uydu, hava ve toprak verisini kaynağıyla birlikte gör.</p>
-    <ul class="soz">
-      <li>Tarlanı haritada tutup sürükleyerek bul</li>
-      <li>Sentinel-2 uydu görüntüsüyle bitki örtüsünü gör</li>
-      <li>Her sayının kaynağını yanında oku</li>
-    </ul>
+    <div class="ozellikler">
+      <div><b>🛰️ Uydu takibi</b>Sentinel-2 ile bitki örtüsü (NDVI)</div>
+      <div><b>⛅ Hava ve uyarı</b>Don, sıcak, ilaçlama ve sulama</div>
+      <div><b>🌱 Ürün önerisi</b>İklim, toprak ve yapay zekâ tahmini</div>
+      <div><b>📊 Gider ve kâr</b>Başabaş verimi, senaryo, rapor</div>
+    </div>
     <p class="sm" style="color:#8FA698;margin-top:50px">Veri kaynakları: TMO, TÜİK, FAO, Open-Meteo, Sentinel-2, SoilGrids</p>
   </div>
   <div class="r"><div class="box card" style="padding:18px">
@@ -49,7 +51,7 @@ $kayit_hata = KAYIT_HATALARI[$_GET['kayit_hata'] ?? ''] ?? null;
       <div><label for="parola">Parola</label>
         <input class="in" id="parola" name="parola" type="password" required autocomplete="current-password" style="width:100%"></div>
       <button class="btn" type="submit" style="padding:8px;cursor:pointer">Giriş yap</button>
-      <?php if ($giris_hata): ?><div class="note e" role="alert">E-posta veya parola hatalı. Tekrar deneyin.</div><?php endif; ?>
+      <?php if ($giris_hata): ?><div class="note e" role="alert"><?= h($giris_mesaji) ?></div><?php endif; ?>
     </form>
 
     <details class="kayit"<?= $kayit_hata !== null ? ' open' : '' ?>>

@@ -34,6 +34,8 @@ def yeni_oturum():
 
 def istek(oturum, yol, veri=None, ham=None, baslik=None):
     """Döner: (durum kodu, yönlendirme adresi, gövde)."""
+    if veri is not None:
+        veri = {'csrf': jeton(oturum), **veri}
     adres = yol if yol.startswith('http') else PHP + urllib.parse.quote(yol, safe='/?&=.#:')
     govde = ham if ham is not None else (urllib.parse.urlencode(veri).encode() if veri is not None else None)
     try:
@@ -41,6 +43,15 @@ def istek(oturum, yol, veri=None, ham=None, baslik=None):
     except urllib.error.HTTPError as e:
         r = e
     return r.code, r.headers.get('Location'), r.read().decode('utf-8', 'replace')
+
+
+def jeton(oturum):
+    """Sayfadaki formdan CSRF jetonunu okur."""
+    for sayfa in ('index.php', 'hesap.php'):
+        m = re.search(r'name="csrf" value="([0-9a-f]+)"', istek(oturum, sayfa)[2])
+        if m:
+            return m.group(1)
+    return ''
 
 
 def giris(eposta):
@@ -52,7 +63,7 @@ def giris(eposta):
 def dosya_gonder(oturum, yol, alanlar, dosya_adi, icerik):
     sinir = '----test1234567890'
     parcalar = []
-    for ad, deger in alanlar.items():
+    for ad, deger in {'csrf': jeton(oturum), **alanlar}.items():
         parcalar.append(f'--{sinir}\r\nContent-Disposition: form-data; name="{ad}"\r\n\r\n{deger}\r\n'.encode())
     parcalar.append((f'--{sinir}\r\nContent-Disposition: form-data; name="dosya"; filename="{dosya_adi}"\r\n'
                      f'Content-Type: text/csv\r\n\r\n').encode() + icerik + b'\r\n')
@@ -86,6 +97,21 @@ kod, yon, _ = istek(anonim, 'giris.php', {'eposta': 'mehmet@ornek.com', 'parola'
 sonuc('yanlış parola reddedilir', kod == 302 and 'hata=1' in (yon or ''), (kod, yon))
 kod, yon, _ = istek(anonim, 'giris.php', {'eposta': 'yok@ornek.com', 'parola': PAROLA})
 sonuc('kayıtsız e-posta aynı hatayı verir', kod == 302 and 'hata=1' in (yon or ''), (kod, yon))
+# CSRF: jetonsuz POST reddedilir
+try:
+    r = yeni_oturum().open(urllib.request.Request(PHP + 'giris.php', urllib.parse.urlencode({'eposta': 'mehmet@ornek.com', 'parola': PAROLA}).encode()), timeout=30)
+    csrf_kodu = r.code
+except urllib.error.HTTPError as e:
+    csrf_kodu = e.code
+sonuc('CSRF jetonu olmayan istek reddedilir', csrf_kodu == 403, csrf_kodu)
+
+# Deneme sınırı: aynı e-postaya 5 yanlış paroladan sonra kilit (var olmayan adresle denenir)
+sinir = yeni_oturum()
+adres = 'kilit-%d@ornek.com' % int(__import__('time').time())
+for _ in range(5):
+    istek(sinir, 'giris.php', {'eposta': adres, 'parola': 'yanlis'})
+kod, yon, _ = istek(sinir, 'giris.php', {'eposta': adres, 'parola': 'yanlis'})
+sonuc('5 yanlış denemeden sonra giriş kilitlenir', 'hata=kilit' in (yon or ''), (kod, yon))
 kod, yon, _ = istek(anonim, 'kayit.php', {'ad': 'X', 'eposta': 'x@ornek.com', 'parola': '123456', 'parola2': '123456', 'rol': 'Yönetici'})
 sonuc('kayıt formundan Yönetici rolü seçilemez', kod == 302 and 'kayit_hata=rol' in (yon or ''), (kod, yon))
 kod, yon, _ = istek(anonim, 'kayit.php', {'ad': 'X', 'eposta': 'mehmet@ornek.com', 'parola': '123456', 'parola2': '123456', 'rol': 'Çiftçi'})

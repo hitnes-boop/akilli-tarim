@@ -197,7 +197,7 @@ function toprak_kartlari(array $parsel): void
     }
     echo '</form>';
     rapor_yukleme($pid);
-    echo '<h2 style="margin-top:10px">Ölçüm geçmişi</h2>';
+    echo '</div><div class="card"><h2>Ölçüm geçmişi</h2>';
 
     if (!$gecmis) {
         echo '<div class="sm">Henüz ölçüm girilmedi.</div>';
@@ -212,10 +212,8 @@ function toprak_kartlari(array $parsel): void
         }
         echo '</table>';
     }
-    echo '</div>';
-
     // münavebe uyarısı; ürün sıralaması oneri.php'dedir
-    echo '</div><div class="card"><h2>Münavebe</h2>';
+    echo '<h2 style="margin-top:18px">Münavebe</h2>';
     // bu parseldeki en son kayıtlı ekim
     $st = db()->prepare(
         'SELECT e.sezon_yil, u.ad, u.kategori FROM EKIM e JOIN URUN u ON u.urun_id = e.urun_id

@@ -9,11 +9,26 @@ const LOGO_SVG = '<svg width="20" height="20" viewBox="0 0 28 28"><rect width="2
 const ALT_SAYFALAR = [
     'detay-uydu'   => 'Uydu ve hava',
     'detay-toprak' => 'Toprak ve Ürün Önerisi',
+    'gubre'        => 'Gübre reçetesi',
     'ekim'         => 'Ekim ve hasat',
     'maliyet'      => 'Maliyet ve kâr',
     'raporlar'     => 'Raporlar',
     'gorevler'     => 'İş takvimi',
+    'gunluk'       => 'Tarla günlüğü',
+    'hastalik'     => 'Hastalık tanıma',
 ];
+
+// Menü simgeleri (24×24 çizgi)
+const IKONLAR = [
+    'ev' => 'M3 11l9-8 9 8M5 10v10h14V10', 'arti' => 'M12 5v14M5 12h14', 'tarla' => 'M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3zM9 4v13M15 7v13',
+    'filiz' => 'M12 21V11M12 11C12 7 9 5 5 5c0 4 3 6 7 6M12 14c0-4 3-6 7-6 0 4-3 6-7 6', 'veri' => 'M4 19V5M4 19h16M8 16v-5M12 16V8M16 16v-8',
+    'kisi' => 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6', 'liste' => 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+];
+
+function ikon(string $ad): string
+{
+    return '<svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="' . IKONLAR[$ad] . '"/></svg>';
+}
 
 function sayi(?float $v, int $ondalik = 1): string
 {
@@ -59,12 +74,14 @@ function yan_menu(array $k, string $aktif, ?array $parsel = null): void
     echo '<div class="sec">GENEL</div>';
 
     if ($k['rol'] === 'Yönetici') {
-        echo '<a href="yonetim.php" class="' . $on($aktif === 'yonetim') . '"><b>Yönetim Paneli</b><small>Kullanıcılar ve parseller</small></a>';
+        echo '<a href="yonetim.php" class="' . $on($aktif === 'yonetim') . '"><b>' . ikon('liste') . 'Yönetim Paneli</b><small>Kullanıcılar ve parseller</small></a>';
     } elseif ($k['rol'] === 'Danışman') {
-        echo '<a href="danisman.php" class="' . $on($aktif === 'danisman') . '"><b>Paylaşılan Parseller</b></a>';
+        echo '<a href="danisman.php" class="' . $on($aktif === 'danisman') . '"><b>' . ikon('liste') . 'Paylaşılan Parseller</b></a>';
     } else {
-        echo '<a href="panel.php" class="' . $on($aktif === 'panel') . '"><b>Ana Sayfa</b><small>Bugün yapılacaklar</small></a>';
-        echo '<a href="parsel-ciz.php" class="' . $on($aktif === 'parsel-ciz') . '"><b>+ Yeni Tarla Ekle</b><small>Haritada çiz</small></a>';
+        echo '<a href="panel.php" class="' . $on($aktif === 'panel') . '"><b>' . ikon('ev') . 'Ana Sayfa</b><small>Bugün yapılacaklar</small></a>';
+        echo '<a href="parsel-ciz.php" class="' . $on($aktif === 'parsel-ciz') . '"><b>' . ikon('arti') . 'Yeni Tarla Ekle</b><small>Haritada çiz</small></a>';
+        echo '<a href="stok.php" class="' . $on($aktif === 'stok') . '"><b>' . ikon('liste') . 'Depom</b></a>';
+        echo '<a href="bildirim.php" class="' . $on($aktif === 'bildirim') . '"><b>' . ikon('veri') . 'Telefon bildirimi</b></a>';
         
 
         $liste = parsel_listesi($k);
@@ -72,7 +89,7 @@ function yan_menu(array $k, string $aktif, ?array $parsel = null): void
         foreach ($liste as $p) {
             $secili = $parsel !== null && (int) $p['parsel_id'] === (int) $parsel['parsel_id'];
             $id = (int) $p['parsel_id'];
-            echo '<a href="detay-uydu.php?id=' . $id . '" class="' . $on($secili) . '"><b>' . h($p['ad']) . '</b>'
+            echo '<a href="detay-uydu.php?id=' . $id . '" class="' . $on($secili) . '"><b>' . ikon('tarla') . h($p['ad']) . '</b>'
                . '<small>' . sayi((float) $p['alan_da']) . ' dönüm</small></a>';
             if ($secili) {
                 echo '<div class="alt">';
@@ -85,10 +102,11 @@ function yan_menu(array $k, string $aktif, ?array $parsel = null): void
     }
 
     echo '<div class="sec">BİLGİ</div>';
-    echo '<a href="tohumlar.php" class="' . $on($aktif === 'tohumlar') . '"><b>Ata Tohumları</b></a>';
+    echo '<a href="tohumlar.php" class="' . $on($aktif === 'tohumlar') . '"><b>' . ikon('filiz') . 'Ata Tohumları</b></a>';
+    echo '<a href="hesap.php" class="' . $on($aktif === 'hesap') . '"><b>' . ikon('kisi') . 'Hesabım</b></a>';
     if ($k['rol'] === 'Yönetici') {
         $kaynak = kaynak_ozeti();
-        echo '<a href="kaynaklar.php" class="' . $on($aktif === 'kaynaklar') . '"><b>Veriler Nereden Geliyor?</b>'
+        echo '<a href="kaynaklar.php" class="' . $on($aktif === 'kaynaklar') . '"><b>' . ikon('veri') . 'Veriler Nereden Geliyor?</b>'
            . '<small>' . (int) $kaynak['calisan'] . ' / ' . (int) $kaynak['toplam'] . ' kaynak çalışıyor</small></a>';
     }
     echo '<div class="rol">Rol: ' . h($k['rol']) . '</div></nav>';
@@ -103,6 +121,8 @@ function ust_bar(array $k, string $baslik): void
         $ilk .= mb_strtoupper(mb_substr($w, 0, 1));
     }
     echo '<div class="top"><h1>' . h($baslik) . '</h1>'
+       . '<button type="button" class="kolay" data-kolay="oku" title="Sayfayı sesli oku">🔊 Sesli oku</button>'
+       . '<button type="button" class="kolay" data-kolay="buyut" title="Yazıları büyüt ya da küçült">A+ Büyük yazı</button><script src="kolay.js"></script>'
        . '<span style="font-size:11.5px">' . h($k['ad']) . '</span><span class="av">' . h($ilk) . '</span>'
        . '<form method="post" action="cikis.php" style="display:inline"><button class="cik" type="submit">Çıkış</button></form></div>';
 }
@@ -127,8 +147,8 @@ function parsel_harita(array $parsel): void
 <script>
 (function () {
   var harita = L.map('parselHarita', {scrollWheelZoom: false});
-  var osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(harita);
-  var uydu = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19, attribution: 'Esri World Imagery'});
+  var osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'});
+  var uydu = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19, maxNativeZoom: 17, attribution: 'Esri World Imagery'}).addTo(harita);
   L.control.layers({'Harita': osm, 'Uydu': uydu}).addTo(harita);
   var kat = L.geoJSON($json, {style: {color: '#2F6B45', fillColor: '#E3A93B', fillOpacity: 0.35, weight: 3}}).addTo(harita);
   harita.fitBounds(kat.getBounds(), {padding: [20, 20]});

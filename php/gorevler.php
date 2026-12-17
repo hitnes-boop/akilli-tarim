@@ -40,7 +40,7 @@ $dugme = fn(int $gid, string $islem, string $etiket): string =>
 <!doctype html>
 <html lang="tr">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="simge.svg">
 <title><?= h(UYGULAMA_ADI) ?> · İş Takvimi</title>
 <link rel="stylesheet" href="../prototip/assets/stil.css">
 <link rel="stylesheet" href="tam-ekran.css">
@@ -60,6 +60,11 @@ $dugme = fn(int $gid, string $islem, string $etiket): string =>
       <button class="btn" name="islem" value="ekle" style="justify-self:start">Ekle</button>
       <?php if (isset($_GET['hata'])): ?><div class="note e">Tarih ya da iş türü geçersiz.</div><?php endif; ?>
     </form>
+  </div>
+  <div class="card" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+    <a class="btn buyukdugme" href="takvim_indir.php">⏰ Telefonuma alarm kur</a>
+    <span class="sm">İndirilen dosyayı telefonda açıp takvime ekleyin; uygulama kapalıyken de iş gününden bir gün önce ve sabah 08:00'de çalar.</span>
+    <?php if (isset($_GET['recete'])): ?><div class="note ok">Gübreleme işleri takvime eklendi. Şimdi alarm dosyasını indirin.</div><?php endif; ?>
   </div>
   <div class="card"><h2>İşler</h2>
   <?php if (!$isler): ?><div class="bos">Henüz iş eklenmedi.</div><?php else: ?>

@@ -2,6 +2,7 @@
 // Oturum yönetimi ve yetki kontrolü
 declare(strict_types=1);
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/guvenlik.php';
 
 function oturum_baslat(): void
 {
@@ -9,6 +10,7 @@ function oturum_baslat(): void
         session_name(OTURUM_ADI);
         session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax']);
         session_start();
+        csrf_koru();
     }
 }
 

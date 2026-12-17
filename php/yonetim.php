@@ -30,7 +30,7 @@ $rolSay = array_count_values(array_column($kullanicilar, 'rol'));
 <!doctype html>
 <html lang="tr">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="simge.svg">
 <title><?= h(UYGULAMA_ADI) ?> · Yönetim</title>
 <link rel="stylesheet" href="../prototip/assets/stil.css">
 <link rel="stylesheet" href="tam-ekran.css">

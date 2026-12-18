@@ -28,7 +28,7 @@ $konum = trim(($parsel['il'] ?? '') . ' / ' . ($parsel['ilce'] ?? ''), ' /');
 <!doctype html>
 <html lang="tr">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="simge.svg">
 <title>Parsel raporu · <?= h($parsel['ad']) ?></title>
 <link rel="stylesheet" href="../prototip/assets/stil.css">
 <link rel="stylesheet" href="tam-ekran.css">
@@ -79,6 +79,6 @@ $konum = trim(($parsel['il'] ?? '') . ' / ' . ($parsel['ilce'] ?? ''), ' /');
     </table><?php endif; ?></div>
 
   <div class="card"><h2>Kaynaklar</h2>
-    <?php foreach ($kaynaklar as $s): ?><div class="sm"><b><?= h($s['ad']) ?></b>: <?= h($s['url']) ?></div><?php endforeach; ?>
+    <?php foreach ($kaynaklar as $s): ?><div class="sm">• <?php if (str_starts_with((string) $s['url'], 'http')): ?><a href="<?= h($s['url']) ?>" target="_blank" rel="noopener" style="text-decoration:underline"><?= h($s['ad']) ?></a><?php else: ?><?= h($s['ad']) ?><?php endif; ?></div><?php endforeach; ?>
     <div class="sm" style="margin-top:6px">Puan ve kâr hesapları tahmindir, garanti verilmez. Gübre dozu önerilmez.</div></div>
 </div></body></html>

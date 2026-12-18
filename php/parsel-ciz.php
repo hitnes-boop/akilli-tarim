@@ -18,7 +18,7 @@ $iller = json_decode((string) file_get_contents(__DIR__ . '/il_ilce.json'), true
 <!doctype html>
 <html lang="tr">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="simge.svg">
 <title>Akıllı Tarım · Yeni Tarla</title>
 <link rel="stylesheet" href="../prototip/assets/stil.css">
 <link rel="stylesheet" href="tam-ekran.css">
@@ -55,8 +55,8 @@ $iller = json_decode((string) file_get_contents(__DIR__ . '/il_ilce.json'), true
 <script>
 (function () {
   var harita = L.map('harita').setView([37.57, 32.85], 14);   // Çumra
-  var osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'}).addTo(harita);
-  var uydu = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19, attribution: 'Esri World Imagery'});
+  var osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '© OpenStreetMap'});
+  var uydu = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19, maxNativeZoom: 17, attribution: 'Esri World Imagery'}).addTo(harita);
   L.control.layers({'Harita': osm, 'Uydu': uydu}).addTo(harita);
 
   var noktalar = [], isaretler = [], cokgen = null;

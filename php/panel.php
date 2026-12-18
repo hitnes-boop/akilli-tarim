@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/yerlesim.php';
 require_once __DIR__ . '/hava.php';
 require_once __DIR__ . '/gorev_ortak.php';
+require_once __DIR__ . '/bildirim_ortak.php';
 require_once __DIR__ . '/ekim_ortak.php';
 
 $k = rol_gerekli('Çiftçi');
@@ -41,6 +42,9 @@ foreach ($parseller as $p) {
     $adimlar[$id] = $adim;
 }
 
+// Telefon bildirimi açıksa günün ilk girişinde uyarılar gönderilir
+gunluk_bildirim((int) $k['id']);
+
 // Uyarılar
 $uyarilar = [];
 foreach ($parseller as $p) {
@@ -63,7 +67,7 @@ foreach (yaklasan_gorevler((int) $k['id']) as $g) {
 <!doctype html>
 <html lang="tr">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="simge.svg">
 <title><?= h(UYGULAMA_ADI) ?> · Ana Sayfa</title>
 <link rel="stylesheet" href="../prototip/assets/stil.css">
 <link rel="stylesheet" href="tam-ekran.css">
@@ -81,12 +85,64 @@ foreach (yaklasan_gorevler((int) $k['id']) as $g) {
         <a class="btn" href="parsel-ciz.php">+ Yeni tarla ekle</a>
       </div>
 
+      <?php
+      // Bugün ne yapmalıyım: don, günü gelen işler ve her tarlanın sıradaki adımı
+      $bugun = [];
+      foreach ($uyarilar as [$tur, $etiket, $metin]) if ($etiket === 'Don' || $etiket === 'İş') $bugun[] = [$etiket === 'Don' ? '❄️' : '⏰', ($etiket === 'Don' ? 'Don riski. ' : 'İş var. ') . $metin, null];
+      foreach ($parseller as $p) { [$ad, $adres] = $adimlar[(int) $p['parsel_id']]; if ($ad !== 'Raporu gör') $bugun[] = ['👉', $p['parsel'] . ': ' . $ad, $adres]; }
+      foreach (azalan_stoklar((int) $k['id']) as $s) $bugun[] = ['📦', 'Depoda azaldı: ' . $s['ad'] . ' (' . sayi((float) $s['miktar'], 0) . ' ' . $s['birim'] . ')', 'stok.php'];
+      if (!$parseller) $bugun[] = ['👉', 'Önce tarlanızı haritada çizin.', 'parsel-ciz.php'];
+      ?>
+      <div class="card okunur"><h2>Bugün ne yapmalıyım?</h2>
+        <?php if (!$bugun): ?><div class="note ok">Bugün bekleyen iş yok.</div><?php endif; ?>
+        <?php foreach (array_slice($bugun, 0, 6) as [$simge, $metin, $adres]): ?>
+          <div class="bugun"><span><?= $simge ?></span><p><?= h($metin) ?></p><?php if ($adres): ?><a class="btn" href="<?= h($adres) ?>">Aç</a><?php endif; ?></div>
+        <?php endforeach; ?>
+        <button type="button" class="btn g" id="bildirim" style="display:none;margin-top:10px">🔔 Bu bilgisayarda bildirim aç</button>
+        <script>
+        (function () {
+          var d = document.getElementById('bildirim');
+          if (!('Notification' in window) || !window.isSecureContext) return;
+          var metin = <?= json_encode(implode("\n", array_column($bugun, 1)), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?>;
+          function goster() { if (metin && !sessionStorage.getItem('bildirildi')) { sessionStorage.setItem('bildirildi', '1'); new Notification('Akıllı Tarım: bugün', {body: metin, icon: 'simge.svg'}); } }
+          if (Notification.permission === 'granted') goster();
+          else if (Notification.permission === 'default') { d.style.display = ''; d.onclick = function () { Notification.requestPermission().then(function (s) { d.style.display = 'none'; if (s === 'granted') goster(); }); }; }
+        })();
+        </script>
+      </div>
+
       <div class="row" style="grid-template-columns:repeat(4,1fr)">
         <div class="card stat"><small>Tarla</small><br><b><?= count($parseller) ?></b><br><span>kayıtlı parsel</span></div>
         <div class="card stat"><small>Toplam alan</small><br><b><?= sayi((float) $toplam_da) ?></b><br><span>dönüm</span></div>
         <div class="card stat<?= $bekleyen ? ' w' : '' ?>"><small>Bekleyen adım</small><br><b><?= $bekleyen ?></b><br><span><?= $bekleyen ? 'tablodaki düğmeyle ilerleyin' : 'her şey güncel' ?></span></div>
         <div class="card stat<?= $uyarilar ? ' w' : '' ?>"><small>Uyarı</small><br><b><?= count($uyarilar) ?></b><br><span><?= $uyarilar ? 'aşağıda listelendi' : 'uyarı yok' ?></span></div>
       </div>
+
+      <?php if ($parseller): ?>
+      <div class="card"><h2>Tarlalarım haritada</h2>
+        <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+        <div id="ciftlik"></div>
+        <?php $gs = db()->prepare('SELECT parsel_id, ad, sinir_geojson FROM PARSEL WHERE kullanici_id = ?'); $gs->execute([$k['id']]);
+        $sinirlar = array_map(fn($r) => ['id' => (int) $r['parsel_id'], 'ad' => h($r['ad']), 'g' => json_decode((string) $r['sinir_geojson'], true)], $gs->fetchAll()); ?>
+        <script src="vendor/leaflet/leaflet.js"></script>
+        <script>
+        (function () {
+          var harita = L.map('ciftlik', {scrollWheelZoom: false});
+          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19, maxNativeZoom: 17, attribution: 'Esri World Imagery'}).addTo(harita);
+          var grup = L.featureGroup().addTo(harita);
+          <?= json_encode($sinirlar, JSON_HEX_TAG | JSON_HEX_AMP) ?>.forEach(function (p) {
+            if (!p.g) return;
+            L.geoJSON(p.g, {style: {color: '#E3A93B', weight: 3, fillOpacity: 0.3}})
+              .bindTooltip(p.ad, {permanent: true, direction: 'center'})
+              .on('click', function () { location.href = 'detay-uydu.php?id=' + p.id; }).addTo(grup);
+          });
+          if (grup.getLayers().length) harita.fitBounds(grup.getBounds(), {padding: [40, 40], maxZoom: 15});
+        })();
+        </script>
+      </div>
+      <?php foreach ($parseller as $p): $ph = hava_oku((int) $p['parsel_id']); if (!$ph) continue; ?>
+      <div class="card"><h2>Önümüzdeki günler · <?= h($p['parsel']) ?></h2><?php hava_gun_seridi($ph['gunler']); ?></div>
+      <?php break; endforeach; endif; ?>
 
       <?php if ($uyarilar): ?>
       <div class="card"><h2>Uyarılar</h2>

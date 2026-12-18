@@ -16,6 +16,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+oturum_baslat();   // CSRF jetonu denetlenir
+
 $ad     = trim((string) ($_POST['ad'] ?? ''));
 $eposta = mb_strtolower(trim((string) ($_POST['eposta'] ?? '')));
 $parola = (string) ($_POST['parola'] ?? '');

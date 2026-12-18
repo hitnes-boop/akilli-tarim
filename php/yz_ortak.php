@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/oneri.php';
 
 const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const GEMINI_YEDEK = 'gemini-3.1-flash-lite';   // ilk model yoğunsa bu denenir
 
 // API anahtarı: ortam değişkeni GEMINI_API_KEY ya da php/yz_anahtar.php (depoya girmez, bkz. yz_anahtar.ornek.php)
 function yz_anahtar(): ?string
@@ -59,21 +60,28 @@ function yz_istek_metni(array $baglam): string
          . json_encode($baglam, JSON_UNESCAPED_UNICODE);
 }
 
-// Gemini'ye isteği gönderir (en çok 40 sn bekler). Döner: servisin yanıtı (dizi) ya da ulaşılamazsa null
-function yz_servisi_cagir(string $anahtar, string $istek): ?array
+// Gemini'ye isteği gönderir (model başına en çok 30 sn bekler). Döner: servisin yanıtı (dizi) ya da ulaşılamazsa null
+function yz_servisi_cagir(string $anahtar, string $istek, ?array $resim = null, ?string $sistem_metni = null): ?array
 {
-    $sistem = 'Sen Türkiye tarımını bilen bir ziraat mühendisisin. Kısa, temkinli ve gerçekçi tahmin yaparsın; emin olmadığında güveni düşük işaretlersin.';
-    // GEMINI_ADRES ortam değişkeni yalnızca testlerde (sahte sunucu) kullanılır; normalde Google'ın adresi
-    $adres = getenv('GEMINI_ADRES') ?: 'https://generativelanguage.googleapis.com/v1beta/models/' . GEMINI_MODEL . ':generateContent';
+    $sistem = $sistem_metni ?? 'Sen Türkiye tarımını bilen bir ziraat mühendisisin. Kısa, temkinli ve gerçekçi tahmin yaparsın; emin olmadığında güveni düşük işaretlersin.';
+    $parcalar = [['text' => $istek]];
+    if ($resim) $parcalar[] = ['inline_data' => ['mime_type' => $resim['mime'], 'data' => $resim['veri']]];
     $govde = json_encode(['systemInstruction' => ['parts' => [['text' => $sistem]]],
-        'contents' => [['role' => 'user', 'parts' => [['text' => $istek]]]],
+        'contents' => [['role' => 'user', 'parts' => $parcalar]],
         'generationConfig' => ['maxOutputTokens' => 6000, 'responseMimeType' => 'application/json']], JSON_UNESCAPED_UNICODE);
-    $ham = @file_get_contents($adres, false, stream_context_create(['http' => [
-        'method' => 'POST', 'timeout' => 40, 'ignore_errors' => true, 'content' => $govde,
-        'header' => "content-type: application/json\r\nx-goog-api-key: $anahtar\r\n"]]));
-    if ($ham === false) return null;
-    $j = json_decode($ham, true);
-    return is_array($j) ? $j : [];
+    $j = [];
+    foreach ([GEMINI_MODEL, GEMINI_YEDEK] as $model) {
+        // GEMINI_ADRES ortam değişkeni yalnızca testlerde (sahte sunucu) kullanılır; normalde Google'ın adresi
+        $adres = getenv('GEMINI_ADRES') ?: 'https://generativelanguage.googleapis.com/v1beta/models/' . $model . ':generateContent';
+        $ham = @file_get_contents($adres, false, stream_context_create(['http' => [
+            'method' => 'POST', 'timeout' => 30, 'ignore_errors' => true, 'content' => $govde,
+            'header' => "content-type: application/json\r\nx-goog-api-key: $anahtar\r\n"]]));
+        if ($ham === false) return null;
+        $j = json_decode($ham, true);
+        $j = is_array($j) ? $j : [];
+        if (!in_array($j['error']['code'] ?? 0, [429, 500, 503], true)) break;   // yoğunluk değilse yedeğe geçme
+    }
+    return $j;
 }
 
 // Yapay zekâ metnindeki JSON'u okur ve her ürünü doğrular: ürün listede mi, sayılar geçerli mi, güven düşük/orta/yüksek mi.
